@@ -38,7 +38,7 @@ sha2 = "0.10.9"
 # relies on `read_message` restoring its symmetric checkpoint on every error and on the replay's `E`
 # token re-installing the cipher key with nonce 0. A patch release is re-verified by
 # `a_failed_read_can_be_retried_with_another_psk` in `syncspin-core` before the pin moves.
-snow = { version = "=0.10.0", default-features = false, features = ["default-resolver", "default-resolver-crypto"] }
+snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "default-resolver-crypto"] }
 x25519-dalek = "3.0.0"
 tokio = "1.54.1"
 tokio-tungstenite = "0.30.0"
