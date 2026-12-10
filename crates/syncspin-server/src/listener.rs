@@ -986,18 +986,38 @@ impl Session<'_> {
     }
 
     /// Sends one control message and records what it changes on the client.
+    ///
+    /// An activation without `playback` is preceded by the `stream/end` of a stream that is still
+    /// open: the group stops counting the stream of a player that was unavailable for a track
+    /// jump, and so ends none for it.
     async fn send_control(&mut self, noise: &mut TransportState, message: &Incoming) -> Result<()> {
+        if let Incoming::ServerActivate(activate) = message {
+            let playback = activate
+                .activities
+                .iter()
+                .any(|activity| activity == PLAYBACK_ACTIVITY);
+            if !playback {
+                self.end_open_stream(noise).await?;
+            }
+            self.playback_on_wire = playback;
+        }
         self.connection.send_json(noise, message).await?;
         match message {
-            Incoming::ServerActivate(activate) => {
-                self.playback_on_wire = activate
-                    .activities
-                    .iter()
-                    .any(|activity| activity == PLAYBACK_ACTIVITY);
-            }
             Incoming::StreamStart(_) => self.stream_on_wire = true,
             Incoming::StreamEnd(_) => self.stream_on_wire = false,
             _ => {}
+        }
+        Ok(())
+    }
+
+    /// Sends `stream/end` for the player, if the client has a stream open.
+    async fn end_open_stream(&mut self, noise: &mut TransportState) -> Result<()> {
+        if self.stream_on_wire {
+            let end = Incoming::StreamEnd(StreamEnd {
+                roles: Some(vec![PLAYER_STREAM.to_owned()]),
+            });
+            self.connection.send_json(noise, &end).await?;
+            self.stream_on_wire = false;
         }
         Ok(())
     }
@@ -1018,12 +1038,7 @@ impl Session<'_> {
     async fn drop_roles(&mut self, noise: &mut TransportState) -> Result<()> {
         self.leave();
         self.roles.clear();
-        if self.stream_on_wire {
-            let end = Incoming::StreamEnd(StreamEnd {
-                roles: Some(vec![PLAYER_STREAM.to_owned()]),
-            });
-            self.send_control(noise, &end).await?;
-        }
+        self.end_open_stream(noise).await?;
         // Without a stream, the activation that follows is free to drop `playback`.
         self.playback_on_wire = false;
         Ok(())

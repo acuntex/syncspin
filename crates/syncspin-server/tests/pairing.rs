@@ -2872,3 +2872,29 @@ async fn a_failed_re_pairing_leaves_the_client_to_a_new_approval() -> Result<()>
     server.shutdown().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_pause_after_a_missed_jump_still_ends_the_stream_first() -> Result<()> {
+    let store = std::sync::Arc::new(MemoryStore::default());
+    let (server, port, _events) = start_with_config(config(store)?).await?;
+    let mut client = FakeClient::connect(port).await?;
+    let _writer = start_playing(&server, &mut client, client_hello()).await?;
+
+    // The jump clears the buffers of an unavailable player and announces nothing new to it, so
+    // the group no longer counts the stream the client still has open.
+    client.send_json(&player_state(false, 100, false)).await?;
+    client.barrier(2).await?;
+    let _next = server.open_stream(TrackInfo::default());
+    client
+        .read_until(|message| matches!(message, Incoming::StreamClear(_)).then_some(()))
+        .await?;
+    server.pause();
+
+    expect_player_stream_end(&mut client).await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(activate.activities.is_empty());
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
