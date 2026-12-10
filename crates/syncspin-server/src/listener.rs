@@ -32,7 +32,7 @@ use syncspin_core::framing::{
 use syncspin_core::messages::{
     ClientHello, ClientPairAuth, ClientPairConfirm, ClientPairFinalize, ClientPairInit,
     ClientPairPending, ClientPairRetry, DecodeError, Incoming, NoiseHandshake, PROTOCOL_VERSION,
-    PairingActivation, ServerActivate, ServerError, ServerHello, ServerInit, ServerTime,
+    PairingActivation, ServerActivate, ServerError, ServerHello, ServerInit, ServerTime, StreamEnd,
 };
 use syncspin_core::noise::{
     Initiator, PskOutcome, SENTINEL_PSK, Suite, TransportState, psk_id_for,
@@ -47,7 +47,9 @@ use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, accept_hdr_async, connect_async_with_config,
 };
 
-use crate::group::{CONTROLLER_ROLE, Group, METADATA_ROLE, Outbound, PLAYER_ROLE};
+use crate::group::{
+    CONTROLLER_ROLE, Group, METADATA_ROLE, Outbound, PLAYBACK_ACTIVITY, PLAYER_ROLE, PLAYER_STREAM,
+};
 use crate::pairing::{self, Attempt, CodeFormat, PairingMethod};
 use crate::stream::AudioFormat;
 use crate::{Command, Event, Registry, ServerConfig};
@@ -375,6 +377,8 @@ async fn converse(
         roles: Vec::new(),
         member: None,
         outbound: None,
+        playback_on_wire: false,
+        stream_on_wire: false,
         pairing_index: 0,
         attempt: None,
         discarding_pairing_messages: false,
@@ -701,6 +705,12 @@ struct Session<'a> {
     member: Option<u64>,
     /// The group's queue for this connection, once it joined.
     outbound: Option<mpsc::UnboundedReceiver<Outbound>>,
+    /// Whether the last `server/activate` the client was sent declares `playback`.
+    ///
+    /// Taken at the send, not from the group, whose messages may still wait in the queue.
+    playback_on_wire: bool,
+    /// Whether the client was sent a `stream/start` and no `stream/end` since.
+    stream_on_wire: bool,
     /// Pairing activations sent since the last handshake, the `pairing_index` a client reports.
     pairing_index: u32,
     /// The attempt in progress.
@@ -779,7 +789,7 @@ impl Session<'_> {
                         // The stamp is taken at the send, never at enqueue: a queued message waits
                         // behind audio, and its transmit time is what a receiver measures.
                         stamp_transmitted(&mut message, self.group.now_us());
-                        if self.connection.send_json(noise, &message).await.is_err() {
+                        if self.send_control(noise, &message).await.is_err() {
                             break "connection lost".to_owned();
                         }
                     }
@@ -795,7 +805,7 @@ impl Session<'_> {
                         let now = self.group.now_us();
                         let mut message = message;
                         let transmitted = stamp_transmitted(&mut message, now);
-                        if self.connection.send_json(noise, &message).await.is_err() {
+                        if self.send_control(noise, &message).await.is_err() {
                             break "connection lost".to_owned();
                         }
                         if let Some(member) = self.member {
@@ -951,12 +961,11 @@ impl Session<'_> {
         let (roles, withheld) = self.effective_roles();
         self.roles = roles.clone();
         let activate = ServerActivate {
-            activities: Vec::new(),
+            activities: self.running_activities(),
             active_roles: Some(roles.clone()),
             pairing: None,
         };
-        self.connection
-            .send_json(noise, &Incoming::ServerActivate(activate))
+        self.send_control(noise, &Incoming::ServerActivate(activate))
             .await?;
         let _ = self.events.send(Event::ClientActivated {
             client_id: self.client_id.clone(),
@@ -973,6 +982,50 @@ impl Session<'_> {
         if !roles.is_empty() {
             self.join_group(roles);
         }
+        Ok(())
+    }
+
+    /// Sends one control message and records what it changes on the client.
+    async fn send_control(&mut self, noise: &mut TransportState, message: &Incoming) -> Result<()> {
+        self.connection.send_json(noise, message).await?;
+        match message {
+            Incoming::ServerActivate(activate) => {
+                self.playback_on_wire = activate
+                    .activities
+                    .iter()
+                    .any(|activity| activity == PLAYBACK_ACTIVITY);
+            }
+            Incoming::StreamStart(_) => self.stream_on_wire = true,
+            Incoming::StreamEnd(_) => self.stream_on_wire = false,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The activities an activation of the session itself must keep.
+    ///
+    /// `messaging.md` requires a `stream/end` before an activation drops `playback`, and only the
+    /// group ends a stream, so the session never drops it on its own.
+    fn running_activities(&self) -> Vec<String> {
+        if self.playback_on_wire {
+            vec![PLAYBACK_ACTIVITY.to_owned()]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Leaves the group and ends the player stream, ahead of an activation that removes the roles.
+    async fn drop_roles(&mut self, noise: &mut TransportState) -> Result<()> {
+        self.leave();
+        self.roles.clear();
+        if self.stream_on_wire {
+            let end = Incoming::StreamEnd(StreamEnd {
+                roles: Some(vec![PLAYER_STREAM.to_owned()]),
+            });
+            self.send_control(noise, &end).await?;
+        }
+        // Without a stream, the activation that follows is free to drop `playback`.
+        self.playback_on_wire = false;
         Ok(())
     }
 
@@ -1181,15 +1234,13 @@ impl Session<'_> {
             bail!("this client is paired; unpair it instead of revoking an approval");
         }
         self.approved = false;
-        self.roles.clear();
-        self.leave();
+        self.drop_roles(noise).await?;
         let activate = ServerActivate {
             activities: Vec::new(),
             active_roles: Some(Vec::new()),
             pairing: None,
         };
-        self.connection
-            .send_json(noise, &Incoming::ServerActivate(activate))
+        self.send_control(noise, &Incoming::ServerActivate(activate))
             .await?;
         let _ = self.events.send(Event::ClientActivated {
             client_id: self.client_id.clone(),
@@ -1206,7 +1257,22 @@ impl Session<'_> {
     ) -> Result<()> {
         // A connection already keyed by this client's pairing PSK needs no swap; any other one
         // does, because the client admits the method only there.
-        if self.connection_psk != Some(pairing_psk) {
+        let swap = self.connection_psk != Some(pairing_psk);
+        // Swapping a paired connection makes the session unpaired, and no operator approved this
+        // client for that: its roles end, with the stream, before the re-handshake starts.
+        let unpairs = swap && self.paired;
+        if unpairs {
+            self.paired = false;
+            self.approved = false;
+            if self.member.is_some() {
+                self.drop_roles(noise).await?;
+                let _ = self.events.send(Event::ClientActivated {
+                    client_id: self.client_id.clone(),
+                    roles: Vec::new(),
+                });
+            }
+        }
+        if swap {
             self.rehandshake(noise, pairing_psk, CATEGORY_PAIRING)
                 .await
                 .context("failed to re-handshake to the pairing PSK")?;
@@ -1216,8 +1282,13 @@ impl Session<'_> {
         // activations still count, and the client reports that number back.
         self.pairing_index = self.pairing_index.saturating_add(1);
         self.discarding_pairing_messages = false;
-        self.send_pairing_activation(noise, PairingMethod::PairingPsk, None)
-            .await?;
+        self.send_pairing_activation(
+            noise,
+            PairingMethod::PairingPsk,
+            None,
+            unpairs.then(Vec::new),
+        )
+        .await?;
         let attempt = Attempt::token(self.pairing_index, self.config.pairing_timeout);
         self.pairing_index = attempt.index();
         self.attempt = Some(attempt);
@@ -1267,7 +1338,8 @@ impl Session<'_> {
             )?;
             self.pairing_index = attempt.index();
             self.discarding_pairing_messages = false;
-            self.send_pairing_activation(noise, method, format).await?;
+            self.send_pairing_activation(noise, method, format, None)
+                .await?;
             self.attempt = Some(attempt);
             // The static code is printed on the device, so the operator can type it as soon as
             // the activation is out. The dynamic code needs the server's nonce first, which the
@@ -1307,18 +1379,20 @@ impl Session<'_> {
         noise: &mut TransportState,
         method: PairingMethod,
         format: Option<CodeFormat>,
+        active_roles: Option<Vec<String>>,
     ) -> Result<()> {
+        let mut activities = self.running_activities();
+        activities.push(PAIRING_ACTIVITY.to_owned());
         let activate = ServerActivate {
-            activities: vec![PAIRING_ACTIVITY.to_owned()],
-            // The roles the connection already has stay in force.
-            active_roles: None,
+            activities,
+            // `None` keeps the roles the connection already has in force.
+            active_roles,
             pairing: Some(PairingActivation {
                 method: method.wire_name().to_owned(),
                 format: format.map(CodeFormat::wire_name).map(str::to_owned),
             }),
         };
-        self.connection
-            .send_json(noise, &Incoming::ServerActivate(activate))
+        self.send_control(noise, &Incoming::ServerActivate(activate))
             .await
     }
 
@@ -1673,12 +1747,11 @@ impl Session<'_> {
             let _ = reply.send(Err(anyhow::anyhow!("the pairing attempt timed out")));
         }
         let activate = ServerActivate {
-            activities: Vec::new(),
+            activities: self.running_activities(),
             active_roles: None,
             pairing: None,
         };
-        self.connection
-            .send_json(noise, &Incoming::ServerActivate(activate))
+        self.send_control(noise, &Incoming::ServerActivate(activate))
             .await
     }
 
