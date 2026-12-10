@@ -723,7 +723,8 @@ impl ServerHandle {
     /// re-handshakes the connection to it. The client persists its own record on
     /// `server/pair-finalize`, which arrives before the second handshake.
     ///
-    /// A stream of an approved, unpaired client keeps playing through the flow. Pairing a client
+    /// A stream of an approved, unpaired client keeps playing through the flow; one that starts
+    /// during an attempt reaches that client only once the attempt ends. Pairing a client
     /// that is already paired makes its session unpaired for the duration: its stream ends and it
     /// has no roles until the pairing completes. If that pairing fails, the roles come back with a
     /// reconnect, or with [`ServerHandle::approve`] where the client admits unpaired access.

@@ -2921,12 +2921,15 @@ async fn expect_no_activation_or_start(client: &mut FakeClient, marker: i64) -> 
 }
 
 /// A server with a store and an approved player that offers the token flow, with its token.
-async fn approved_token_client() -> Result<(ServerHandle, [u8; 32], FakeClient, String)> {
+async fn approved_token_client(
+    pairing_timeout: Duration,
+) -> Result<(ServerHandle, [u8; 32], FakeClient, String)> {
     let identity = Identity::generate();
     let server_public = identity.public;
     let (server, port, _events) = start_with_config(ServerConfig {
         bind: "127.0.0.1:0".parse().expect("a literal address parses"),
         storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        pairing_timeout,
         ..ServerConfig::new(SERVER_NAME, identity)
     })
     .await?;
@@ -2952,7 +2955,8 @@ async fn enter_token_attempt(client: &mut FakeClient, server_public: [u8; 32]) -
 
 #[tokio::test]
 async fn a_play_during_a_pairing_attempt_waits_for_its_end() -> Result<()> {
-    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let (server, server_public, mut client, token) =
+        approved_token_client(Duration::from_secs(5)).await?;
     let client_side = async {
         enter_token_attempt(&mut client, server_public).await?;
         let writer = server.open_stream(TrackInfo::default());
@@ -2974,7 +2978,8 @@ async fn a_play_during_a_pairing_attempt_waits_for_its_end() -> Result<()> {
 
 #[tokio::test]
 async fn an_aborted_attempt_releases_the_held_playback() -> Result<()> {
-    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let (server, server_public, mut client, token) =
+        approved_token_client(Duration::from_secs(5)).await?;
     let client_side = async {
         enter_token_attempt(&mut client, server_public).await?;
         let writer = server.open_stream(TrackInfo::default());
@@ -3000,7 +3005,8 @@ async fn an_aborted_attempt_releases_the_held_playback() -> Result<()> {
 
 #[tokio::test]
 async fn a_pause_during_a_pairing_attempt_ends_the_stream_and_holds_the_activation() -> Result<()> {
-    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let (server, server_public, mut client, token) =
+        approved_token_client(Duration::from_secs(5)).await?;
     let _writer = server.open_stream(TrackInfo::default());
     client.read_stream_start().await?;
     let client_side = async {
@@ -3027,7 +3033,8 @@ async fn a_pause_during_a_pairing_attempt_ends_the_stream_and_holds_the_activati
 
 #[tokio::test]
 async fn revoking_during_a_pairing_attempt_aborts_it_first() -> Result<()> {
-    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let (server, server_public, mut client, token) =
+        approved_token_client(Duration::from_secs(5)).await?;
     let client_id = client.identity.public_base64();
     let client_side = async {
         enter_token_attempt(&mut client, server_public).await?;
@@ -3052,6 +3059,29 @@ async fn revoking_during_a_pairing_attempt_aborts_it_first() -> Result<()> {
     let (paired, followed) = tokio::join!(server.pair(&token), client_side);
     followed?;
     assert!(paired.is_err(), "the host learns that the pairing failed");
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_timed_out_attempt_releases_the_held_playback() -> Result<()> {
+    let (server, server_public, mut client, token) =
+        approved_token_client(Duration::from_millis(500)).await?;
+    let client_side = async {
+        enter_token_attempt(&mut client, server_public).await?;
+        let writer = server.open_stream(TrackInfo::default());
+        expect_no_activation_or_start(&mut client, 2).await?;
+        // The client sends nothing more, so the server cancels the attempt at its deadline.
+        client
+            .read_activate(|activities| activities == ["playback"])
+            .await?;
+        client.read_stream_start().await?;
+        Result::<_>::Ok(writer)
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), client_side);
+    let _writer = followed?;
+    assert!(paired.is_err(), "the timed out pairing fails");
     client.goodbye("shutdown").await?;
     server.shutdown().await?;
     Ok(())
