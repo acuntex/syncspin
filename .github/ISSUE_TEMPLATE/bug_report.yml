@@ -1,22 +1,12 @@
 name: Bug report
 description: Something in the crates does not behave as documented
-title: "[bug] "
 labels: ["bug"]
 body:
   - type: textarea
-    id: what-happened
+    id: summary
     attributes:
-      label: What happened, and what did you expect?
-      description: Describe the behaviour you saw and the behaviour you expected.
-    validations:
-      required: true
-
-  - type: textarea
-    id: reproduction
-    attributes:
-      label: Smallest reproduction
-      description: The shortest sequence that shows it. A failing test, a few lines of code, or the exact command.
-      render: rust
+      label: Summary
+      description: What happened, what you expected, and the shortest way to reproduce it (a failing test, a few lines of code or the command). Redact keys, PSKs and pairing records.
     validations:
       required: true
 
@@ -24,7 +14,7 @@ body:
     id: revision
     attributes:
       label: Revision
-      description: The commit or tag you built against. Nothing is published on crates.io, so there is no version number to quote.
+      description: The commit or tag you built against, or the crates.io version if you use a release.
       placeholder: 6b58210
     validations:
       required: true
@@ -60,5 +50,34 @@ body:
       label: Example player output
       description: The status lines player-pipe writes to stderr, if they are relevant. Redact keys, PSKs and pairing records before pasting.
       render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Verifiable statements, "Given ..., when ..., then ...". Write "to be refined" if you are unsure.
+      value: "- [ ] "
+    validations:
+      required: false
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this issue does not cover.
+    validations:
+      required: false
+
+  - type: textarea
+    id: priority
+    attributes:
+      label: Priority
+      description: Set later by the maintainer; leave as it is.
+      value: |
+        Value: to be triaged
+        Effort: to be triaged
+        Reason: to be triaged
     validations:
       required: false
