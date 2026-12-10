@@ -163,6 +163,10 @@ struct Member {
     stream_announced: bool,
     /// Whether this member's activation carries the `playback` activity in force.
     playback_declared: bool,
+    /// Whether a pairing attempt runs on this member's connection.
+    ///
+    /// An activation would cancel the attempt, so the declaration of `playback` waits for its end.
+    held: bool,
     /// The minimum startup lead the member reported, in milliseconds.
     min_buffer_ms: u32,
     /// The output delay the member reported, in milliseconds.
@@ -188,7 +192,11 @@ impl Member {
 
     /// Whether a player stream may be started for this member.
     fn plays(&self) -> bool {
-        self.has(PLAYER_ROLE) && self.available && self.player_reported
+        // A held member without `playback` cannot be told of it, so it gets no stream either.
+        self.has(PLAYER_ROLE)
+            && self.available
+            && self.player_reported
+            && (!self.held || self.playback_declared)
     }
 
     /// Whether this member's player stream is open and may carry audio.
@@ -452,6 +460,7 @@ impl Group {
             player_reported: false,
             stream_announced: false,
             playback_declared: false,
+            held: false,
             min_buffer_ms: 0,
             output_delay_ms: 0,
             capacity: buffer_capacity.min(MAX_BUFFER_CAPACITY),
@@ -506,6 +515,27 @@ impl Group {
         if state.available && !was_available {
             inner.report_returning(index, now);
         }
+        inner.start_member_stream(index, now);
+        inner.check_anchor_at(now);
+    }
+
+    /// Holds back a member's `playback` declaration while a pairing attempt runs on it.
+    pub(crate) fn hold_activations(&self, member: u64) {
+        let mut inner = self.lock();
+        if let Some(held) = inner.members.iter_mut().find(|held| held.id == member) {
+            held.held = true;
+        }
+    }
+
+    /// Declares what a held member missed and starts the stream it could not get.
+    pub(crate) fn release_activations(&self, member: u64) {
+        let now = self.clock.now_us();
+        let mut inner = self.lock();
+        let Some(index) = inner.members.iter().position(|held| held.id == member) else {
+            return;
+        };
+        inner.members[index].held = false;
+        inner.declare_playback(index);
         inner.start_member_stream(index, now);
         inner.check_anchor_at(now);
     }
@@ -1263,7 +1293,7 @@ impl Inner {
     fn declare_playback(&mut self, index: usize) {
         let playing = self.playing;
         let member = &mut self.members[index];
-        if member.playback_declared == playing {
+        if member.held || member.playback_declared == playing {
             return;
         }
         member.playback_declared = playing;

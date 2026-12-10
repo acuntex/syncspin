@@ -2898,3 +2898,129 @@ async fn a_pause_after_a_missed_jump_still_ends_the_stream_first() -> Result<()>
     server.shutdown().await?;
     Ok(())
 }
+
+/// Reads up to the reply to a fresh `client/time` and fails on an activation or a stream start.
+async fn expect_no_activation_or_start(client: &mut FakeClient, marker: i64) -> Result<()> {
+    client
+        .send_json(&Incoming::ClientTime(ClientTime {
+            client_transmitted: marker,
+        }))
+        .await?;
+    client
+        .read_until(|message| {
+            assert!(
+                !matches!(
+                    message,
+                    Incoming::ServerActivate(_) | Incoming::StreamStart(_)
+                ),
+                "got: {message:?}"
+            );
+            matches!(message, Incoming::ServerTime(_)).then_some(())
+        })
+        .await
+}
+
+/// A server with a store and an approved player that offers the token flow, with its token.
+async fn approved_token_client() -> Result<(ServerHandle, [u8; 32], FakeClient, String)> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    client.handshake(Suite::ChaChaPoly).await?;
+    client.activate_with(hello_with_token_pairing()).await?;
+    server.approve(&client.identity.public_base64()).await?;
+    client.read_activate(|_| true).await?;
+    client
+        .send_json(&player_state_with_timing(true, 100, false, 0, 0))
+        .await?;
+    client.barrier(1).await?;
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &[0x42; 32]);
+    Ok((server, server_public, client, token))
+}
+
+/// Follows the server into a token attempt.
+async fn enter_token_attempt(client: &mut FakeClient, server_public: [u8; 32]) -> Result<()> {
+    accept_rehandshake(client, server_public, [0x42; 32], "pr").await?;
+    client.read_activate(|_| true).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_play_during_a_pairing_attempt_waits_for_its_end() -> Result<()> {
+    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let client_side = async {
+        enter_token_attempt(&mut client, server_public).await?;
+        let writer = server.open_stream(TrackInfo::default());
+        expect_no_activation_or_start(&mut client, 2).await?;
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        // The activation under the new keys, then the held state of the group.
+        client.read_activate(|_| true).await?;
+        client
+            .read_activate(|activities| activities == ["playback"])
+            .await?;
+        client.read_stream_start().await?;
+        Ok(writer)
+    };
+    let (_, _writer) = tokio::try_join!(server.pair(&token), client_side)?;
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_aborted_attempt_releases_the_held_playback() -> Result<()> {
+    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let client_side = async {
+        enter_token_attempt(&mut client, server_public).await?;
+        let writer = server.open_stream(TrackInfo::default());
+        expect_no_activation_or_start(&mut client, 2).await?;
+        client
+            .send_json(&Incoming::PairAbort(PairAbort {
+                reason: "user_cancelled".to_owned(),
+            }))
+            .await?;
+        client
+            .read_activate(|activities| activities == ["playback"])
+            .await?;
+        client.read_stream_start().await?;
+        Result::<_>::Ok(writer)
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), client_side);
+    let _writer = followed?;
+    assert!(paired.is_err(), "the aborted pairing fails");
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_pause_during_a_pairing_attempt_ends_the_stream_and_holds_the_activation() -> Result<()> {
+    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let _writer = server.open_stream(TrackInfo::default());
+    client.read_stream_start().await?;
+    let client_side = async {
+        enter_token_attempt(&mut client, server_public).await?;
+        server.pause();
+        expect_player_stream_end(&mut client).await?;
+        expect_no_activation_or_start(&mut client, 2).await?;
+        client
+            .send_json(&Incoming::PairAbort(PairAbort {
+                reason: "user_cancelled".to_owned(),
+            }))
+            .await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert!(activate.activities.is_empty());
+        Result::<()>::Ok(())
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), client_side);
+    followed?;
+    assert!(paired.is_err(), "the aborted pairing fails");
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
