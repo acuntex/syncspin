@@ -74,7 +74,7 @@ body:
     id: priority
     attributes:
       label: Priority
-      description: Set later by the maintainer; leave as it is.
+      description: Priority is set later with labels; leave as it is.
       value: |
         Value: to be triaged
         Effort: to be triaged
