@@ -15,7 +15,7 @@ categories = ["multimedia::audio", "network-programming"]
 
 # Pinned versions are shared by every crate; a crate opts in with `dep.workspace = true`.
 [workspace.dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 base64 = "0.23.1"
 # Only the Elligator 2 map is needed for CPace; the default `keygen` feature would add
 # curve25519-dalek, rand_core and zeroize for a key generator this workspace does not use.
@@ -28,8 +28,8 @@ elligator2 = { version = "=0.1.0", default-features = false }
 # Held at 0.12 for the direct CPace API (digest 0.10); hmac 0.13 is a separate
 # migration. Snow 0.10.3's transitive sha2 0.11.3 is allowed by MSRV 1.89.
 hmac = { version = "0.12.1", default-features = false }
-serde = "1.0.229"
-serde_json = "1.0.154"
+serde = "1.0.230"
+serde_json = "1.0.157"
 # The direct CPace use stays on 0.10; snow 0.10.3 brings sha2 0.11.3
 # transitively. See `renovate.json5`.
 sha2 = "0.10.9"
@@ -46,9 +46,9 @@ tokio-tungstenite = "0.30.0"
 futures-util = "0.3.34"
 # Draws the pairing PSK and each pairing's long-term PSK from the operating system's CSPRNG. Already
 # in the tree, and small enough that the client can depend on it directly rather than on `rand`.
-getrandom = "0.4"
+getrandom = "0.4.4"
 # Both are already in the tree through `x25519-dalek` and `snow`. The CPace layer names them
 # directly because it relies on their contracts - scrub on drop, compare without an early exit -
 # and a transitive dependency it does not declare is one it cannot rely on.
-zeroize = "1.9.1"
+zeroize = "1.9.2"
 subtle = { version = "2.6.1", default-features = false }

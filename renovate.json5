@@ -19,6 +19,13 @@
 
   packageRules: [
     {
+      // Raise the requirement in `Cargo.toml` with every update, not just the
+      // lockfile. Consumers resolve with their own lockfile, so the requirement
+      // is the only thing that moves them off an older release.
+      matchManagers: ["cargo"],
+      rangeStrategy: "bump",
+    },
+    {
       // Non-major cargo updates arrive as one weekly PR, so the review is one
       // changelog read instead of ten. Majors and pins stay separate.
       matchManagers: ["cargo"],
