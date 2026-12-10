@@ -1306,6 +1306,21 @@ impl Session<'_> {
         Ok(())
     }
 
+    /// Ends what a paired session carries, ahead of a re-handshake that makes it unpaired.
+    ///
+    /// No operator approved this client for an unpaired session, so its roles end, with the
+    /// stream, before the re-handshake starts. Returns whether there were roles; the caller
+    /// reports their loss once its activation is out.
+    async fn end_paired_session(&mut self, noise: &mut TransportState) -> Result<bool> {
+        self.paired = false;
+        self.approved = false;
+        let had_roles = self.member.is_some();
+        if had_roles {
+            self.drop_roles(noise).await?;
+        }
+        Ok(had_roles)
+    }
+
     /// Re-handshakes to the pairing PSK and admits the Pairing PSK flow.
     async fn begin_token_flow(
         &mut self,
@@ -1315,17 +1330,9 @@ impl Session<'_> {
         // A connection already keyed by this client's pairing PSK needs no swap; any other one
         // does, because the client admits the method only there.
         let swap = self.connection_psk != Some(pairing_psk);
-        // Swapping a paired connection makes the session unpaired, and no operator approved this
-        // client for that: its roles end, with the stream, before the re-handshake starts.
+        // Swapping a paired connection makes the session unpaired.
         let unpairs = swap && self.paired;
-        let had_roles = self.member.is_some();
-        if unpairs {
-            self.paired = false;
-            self.approved = false;
-            if had_roles {
-                self.drop_roles(noise).await?;
-            }
-        }
+        let had_roles = unpairs && self.end_paired_session(noise).await?;
         self.hold_for_attempt(noise).await?;
         if swap {
             self.rehandshake(noise, pairing_psk, CATEGORY_PAIRING)
@@ -1344,7 +1351,7 @@ impl Session<'_> {
             unpairs.then(Vec::new),
         )
         .await?;
-        if unpairs && had_roles {
+        if had_roles {
             let _ = self.events.send(Event::ClientActivated {
                 client_id: self.client_id.clone(),
                 roles: Vec::new(),
@@ -1388,6 +1395,18 @@ impl Session<'_> {
         }
         #[cfg(feature = "pairing-code")]
         {
+            // The client admits no pairing under a long-term key, so a paired connection goes
+            // back to the Sentinel key first.
+            let unpairs = self.paired;
+            let had_roles = unpairs && self.end_paired_session(noise).await?;
+            if unpairs
+                && let Err(error) = self
+                    .rehandshake(noise, SENTINEL_PSK, CATEGORY_SENTINEL)
+                    .await
+            {
+                self.ending = Some("pairing failed".to_owned());
+                return Err(error.context("failed to re-handshake to the Sentinel PSK"));
+            }
             let attempt = Attempt::code(
                 method,
                 format,
@@ -1400,9 +1419,15 @@ impl Session<'_> {
             self.pairing_index = attempt.index();
             self.discarding_pairing_messages = false;
             self.hold_for_attempt(noise).await?;
-            self.send_pairing_activation(noise, method, format, None)
+            self.send_pairing_activation(noise, method, format, unpairs.then(Vec::new))
                 .await?;
             self.attempt = Some(attempt);
+            if had_roles {
+                let _ = self.events.send(Event::ClientActivated {
+                    client_id: self.client_id.clone(),
+                    roles: Vec::new(),
+                });
+            }
             // The static code is printed on the device, so the operator can type it as soon as
             // the activation is out. The dynamic code needs the server's nonce first, which the
             // client's `client/pair-init` triggers.

@@ -778,11 +778,15 @@ impl ServerHandle {
     /// reports whether the activation itself left.
     ///
     /// A client that did not have `playback` when the attempt began gets no stream until it ends.
+    /// A paired client is first moved back to the Sentinel key: its stream ends and it has no
+    /// roles until the pairing completes. If that pairing fails, the roles come back with a
+    /// reconnect, or with [`ServerHandle::approve`] where the client admits unpaired access.
     ///
     /// # Errors
     /// Returns an error for a client without a live connection or approval, for a method the
     /// client did not offer, for a dynamic attempt without an emission format or a static one
-    /// with one, and for a build without the `pairing-code` feature.
+    /// with one, and for a build without the `pairing-code` feature. If the re-handshake of a
+    /// paired client fails, the connection ends as well.
     pub async fn start_pairing(
         &self,
         client_id: &str,
