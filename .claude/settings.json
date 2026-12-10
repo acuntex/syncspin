@@ -1,5 +1,43 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "language": "german",
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  },
   "permissions": {
+    "ask": [
+      "Edit(/.claude/**)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/deny.toml)",
+      "Edit(/lefthook.yml)",
+      "Bash(sudo *)",
+      "Bash(apt *)",
+      "Bash(apt-get *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(winget *)",
+      "Bash(scoop *)",
+      "Bash(pip install *)",
+      "Bash(cargo install *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "PowerShell(sudo *)",
+      "PowerShell(winget *)",
+      "PowerShell(scoop *)",
+      "PowerShell(choco *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npm i *)",
+      "PowerShell(pip install *)",
+      "PowerShell(cargo install *)",
+      "PowerShell(Install-Module *)",
+      "PowerShell(Install-Package *)",
+      "PowerShell(Invoke-Expression *)",
+      "PowerShell(iex *)",
+      "PowerShell(Invoke-WebRequest *)",
+      "PowerShell(Invoke-RestMethod *)",
+      "PowerShell(iwr *)",
+      "PowerShell(irm *)"
+    ],
     "deny": [
       "Bash(gh pr merge *)",
       "Bash(gh pr *--auto*)",
@@ -15,7 +53,73 @@
       "Bash(git commit *--no-v*)",
       "Bash(git commit -n*)",
       "Bash(git commit * -n)",
-      "Bash(git commit * -n *)"
+      "Bash(git commit * -n *)",
+      "Bash(git push* -f)",
+      "Bash(git push* -f *)",
+      "Bash(git push* -fu*)",
+      "Bash(git push*--force)",
+      "Bash(git push*--force *)",
+      "Bash(git push*--mirror*)",
+      "Bash(git push*--delete*)",
+      "Bash(git push* -d *)",
+      "Bash(git push* main)",
+      "Bash(git push* main *)",
+      "Bash(git push*:main)",
+      "Bash(git push*:main *)",
+      "Bash(git push*:refs/heads/main)",
+      "Bash(git push*+*)",
+      "PowerShell(git push* -f)",
+      "PowerShell(git push* -f *)",
+      "PowerShell(git push* -fu*)",
+      "PowerShell(git push*--force)",
+      "PowerShell(git push*--force *)",
+      "PowerShell(git push*--mirror*)",
+      "PowerShell(git push*--delete*)",
+      "PowerShell(git push* -d *)",
+      "PowerShell(git push* main)",
+      "PowerShell(git push* main *)",
+      "PowerShell(git push*:main)",
+      "PowerShell(git push*:main *)",
+      "PowerShell(git push*:refs/heads/main)",
+      "PowerShell(git push*+*)",
+      "Bash(gh pr review *--approve*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-edited-file.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-question-dialog.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-check.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

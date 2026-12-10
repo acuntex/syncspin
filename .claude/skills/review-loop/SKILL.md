@@ -47,9 +47,8 @@ Diagram: [docs/processes.md](../../../docs/processes.md#review-loop); update it 
 
 ## Issue texts
 
-An issue text the agent writes or refines (a stage-2 refinement, a feature issue the agent creates, including one it
-writes from a user's answers) goes through the same loop before it is posted to GitHub, presented as final, or the
-stage label changes. Pass the issue text (path or content) to the reviewer in place of the diff; the reviewer checks
+An issue text the agent writes or refines (a refinement of an issue, a feature issue the agent creates, including one it
+writes from a user's answers) goes through the same loop before it is posted to GitHub, or presented as final. Pass the issue text (path or content) to the reviewer in place of the diff; the reviewer checks
 it against the issue sections of `propose-feature` and `AGENTS.md`. Follow-up issues created from
 review findings get at most one round. A text the user or someone else wrote in their own words is not reviewed. For an issue text the steps about the working tree, checks,
 commit and pull request do not apply, and there is no pull request to record the rounds in. When the loop is done,

@@ -72,6 +72,10 @@ jobs:
         run: |
           command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
           git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      # The agent hooks and the commit message check. Their tests use stubs, so they need only Bash
+      # and the runner's Node.
+      - name: hook tests
+        run: for t in tests/hooks/*.sh; do bash "$t" || exit 1; done
 
   test:
     name: test
