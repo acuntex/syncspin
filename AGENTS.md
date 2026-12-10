@@ -96,7 +96,8 @@ reviews and merges.
 ## Plans
 
 - Anything beyond a cheap fix gets a plan (`superpowers:writing-plans`) before code. A cheap fix is at most about 30
-  changed lines in one crate, with no change to public API, protocol behaviour or crypto.
+  changed lines in one component (a crate, the docs or the harness), with no change to public API, protocol behaviour or
+  crypto.
 - Plans and brainstorming notes live in the ignored `docs/superpowers/` and are never committed. The issue and the pull
   request are the public record.
 - While a plan is executed, commits on the local branch need no question. The review loop runs on the whole branch
@@ -142,6 +143,7 @@ reviews and merges.
   this into every reviewer prompt.
 - Triage findings as the skill `review-loop` says. For findings about encryption, key material, protocol behaviour or
   secrets the cost cutoff never applies: fix them or ask the user.
+- A new dependency needs a one-line reason in the pull request; a significant one is a question for the user.
 - Say so when a requested change adds more complexity than it removes.
 
 ## Quality gates
@@ -152,8 +154,9 @@ reviews and merges.
 - Before fixing a bug, a failing test or a red pipeline, find the cause with the skill
   `superpowers:systematic-debugging`.
 - Run the quick checks of what you changed before every commit; CI runs the full set, including the mutation gate. Never
-  claim red, green or a passed check without running it. Follow the skill `superpowers:verification-before-completion`
-  before such a claim, before a commit and before a pull request leaves draft (every kind of change).
+  weaken a test or a lint to get green. Never claim red, green or a passed check without running it. Follow the skill
+  `superpowers:verification-before-completion` before such a claim, before a commit and before a pull request leaves
+  draft (every kind of change).
 
 ## Asking the user
 

@@ -14,7 +14,7 @@ first=${first#squash! }
 
 main_re="^($types)(\([^()]+\))?!?: [^ ].*\$"
 
-if [[ $first =~ $main_re || $first == "Merge "* || $first == 'Revert "'* ]]; then
+if [[ $first =~ $main_re || $first == "Merge "* ]]; then
   exit 0
 fi
 

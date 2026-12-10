@@ -33,9 +33,9 @@ Diagram: [docs/processes.md](../../../docs/processes.md#review-loop); update it 
 3. Triage every finding:
    - Fix `blocker` and `must`. Fix `should` if cheap. A `must` without a realistic scenario is downgraded, not skipped.
    - Fix small sensible `minor` and `nit` directly. Larger sensible ones become GitHub issues you create with
-     `gh issue create` (check labels with `gh label list` first), at most 5 per loop. Each issue fills its Priority
-     section with "to be triaged" and a one-line reason; the priority labels come from the skill `triage-tasks`. List
-     further ones in the pull request and ask the user. Drop the rest with a one-line reason.
+     `gh issue create` at most 5 per loop. Each issue fills its Priority section with "to be triaged" and a one-line
+     reason; the priority labels come from the skill `triage-tasks`. List further ones in the pull request and ask the
+     user. Drop the rest with a one-line reason.
    - After round 2, new larger `minor` or `nit` findings become issues (within the maximum of 5 issues), not fixes and
      not further rounds.
    - If a fix costs more than the problem (new script, new test suite, more than about 30 lines), document a known limit

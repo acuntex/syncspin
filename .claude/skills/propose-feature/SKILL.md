@@ -64,9 +64,9 @@ that is fine.
 7. **After the merge.** Once the pull request has left draft, ask the user whether it is merged. On yes, check it with
    `gh pr view`; if GitHub shows it as merged, `git switch main`, `git pull --ff-only origin main`, then
    `git branch -D <feature branch>` (squash merges need `-D`; only after GitHub confirmed the merge, never touch the
-   remote branch). On no, change nothing in the checkout and ask again in the user's next message in this session; start
-   no watching or polling. If a git command fails (for example uncommitted changes), report the error to the user and do
-   nothing further in the checkout.
+   remote branch). On no, or if GitHub does not show it as merged, change nothing in the checkout and ask again in the
+   user's next message in this session; start no watching or polling. If a git command fails (for example uncommitted
+   changes), report the error to the user and do nothing further in the checkout.
 
 ## Skills while implementing
 

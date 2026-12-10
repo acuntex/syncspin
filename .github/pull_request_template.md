@@ -12,6 +12,7 @@ request closes its issue. GitHub closes the issue on merge only if the keyword i
 
 - Issue: Closes #<number> | none
 - Plan: <one line on what the plan covered, or "cheap fix" with a reason>
+- New dependencies: <one-line reason each> | none
 - Created by agent: <yes or no>
 
 ## Review loop

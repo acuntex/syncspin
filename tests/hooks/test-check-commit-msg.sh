@@ -31,7 +31,7 @@ docs: add a note"
 accept 'fixup! docs: add a note'
 accept 'squash! feat(client): add a role'
 accept 'Merge branch '\''main'\'' into feature'
-accept 'Revert "feat: add a role"'
+
 accept "style: format files
 
 Body lines are not checked."
@@ -41,6 +41,7 @@ for type in feat fix docs style refactor perf test build ci chore revert securit
 done
 
 reject 'fix stuff'
+reject 'Revert "feat: add a role"'
 reject 'feature: x'
 reject 'fix:x'
 reject 'fix(): x'

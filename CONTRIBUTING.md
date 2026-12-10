@@ -72,21 +72,22 @@ pnpm exec lefthook install
 `main` is protected. A pull request merges only when all eleven checks are green: the seven below
 and the four `mutants` shards (`mutants (0)` to `mutants (3)`).
 
-| Check     | What it proves                                                                                                                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint`    | `cargo fmt --check`, clippy without warnings, the example manifests naming the workspace version, shellcheck and the hook tests. A separate `pr title` check wants a Conventional Commit title. |
-| `test`    | The hermetic suite on x86_64: the workspace, the pairing features, and the library crates with their own defaults.                                                                              |
-| `msrv`    | The suite still builds and passes on 1.89.                                                                                                                                                      |
-| `arm`     | The crates still compile for ARMv7. The glibc 2.24 baseline itself needs the `zigbuild` run in [`docs/testing.md`](docs/testing.md); CI does not link it yet.                                   |
-| `deny`    | Licences, advisories and sources of every dependency.                                                                                                                                           |
-| `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                                                                |
-| `secrets` | No credential in the history, scanned with gitleaks.                                                                                                                                            |
+| Check     | What it proves                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`    | `cargo fmt --check`, clippy without warnings, the example manifests naming the workspace version, shellcheck and the hook tests.                              |
+| `test`    | The hermetic suite on x86_64: the workspace, the pairing features, and the library crates with their own defaults.                                            |
+| `msrv`    | The suite still builds and passes on 1.89.                                                                                                                    |
+| `arm`     | The crates still compile for ARMv7. The glibc 2.24 baseline itself needs the `zigbuild` run in [`docs/testing.md`](docs/testing.md); CI does not link it yet. |
+| `deny`    | Licences, advisories and sources of every dependency.                                                                                                         |
+| `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                              |
+| `secrets` | No credential in the history, scanned with gitleaks.                                                                                                          |
 
-Two more jobs report without blocking: `coverage` (line coverage with every feature, floor 91.0;
-locally `scripts/coverage.sh`) and `package` (`cargo package -p syncspin-core`). The floor follows
-the workspace: core and the client sit around 96.7, and the server crate that arrived in 0.2 sits
-near 85, which is what moved the number down. Making them required would gate pull requests on
-numbers that move with a refactor, not with a defect.
+A `pr title` check wants a Conventional Commit title; it is advisory. Two more jobs report without
+blocking: `coverage` (line coverage with every feature, floor 91.0; locally `scripts/coverage.sh`)
+and `package` (`cargo package -p syncspin-core`). The floor follows the workspace: core and the
+client sit around 96.7, and the server crate that arrived in 0.2 sits near 85, which is what moved
+the number down. Making them required would gate pull requests on numbers that move with a refactor,
+not with a defect.
 
 `mutants` runs over `syncspin-core` on every pull request, weekly and on demand, in four shards, and
 all four are required. `cargo-mutants` exits non-zero as soon as one mutant survives, so a red shard
@@ -113,9 +114,10 @@ to it.
 
 ## Commits and pull requests
 
-- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, with an
-  optional scope (`fix(client): ...`). The changelog is generated from these, so an unconventional
-  subject is lost.
+- **Conventional Commits**, with the types listed in
+  [`scripts/check-commit-msg.sh`](scripts/check-commit-msg.sh) (`security:`, `change:`, `deprecate:`
+  and `remove:` have their own changelog sections) and an optional scope (`fix(client): ...`). The
+  changelog is generated from these, so an unconventional subject is lost.
 - **Squash merge**, one topic per pull request. A pull request that fixes a bug and reformats a file
   is two pull requests.
 - The description says what changes and why, and names the issue it closes.
