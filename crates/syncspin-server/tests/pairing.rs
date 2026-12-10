@@ -3024,3 +3024,35 @@ async fn a_pause_during_a_pairing_attempt_ends_the_stream_and_holds_the_activati
     server.shutdown().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn revoking_during_a_pairing_attempt_aborts_it_first() -> Result<()> {
+    let (server, server_public, mut client, token) = approved_token_client().await?;
+    let client_id = client.identity.public_base64();
+    let client_side = async {
+        enter_token_attempt(&mut client, server_public).await?;
+        server.revoke_approval(&client_id).await?;
+        let first = client
+            .read_until(|message| {
+                matches!(
+                    message,
+                    Incoming::PairAbort(_) | Incoming::ServerActivate(_)
+                )
+                .then_some(message)
+            })
+            .await?;
+        match first {
+            Incoming::PairAbort(abort) => assert_eq!(abort.reason, "user_cancelled"),
+            other => bail!("expected pair/abort first, got {other:?}"),
+        }
+        let activate = client.read_activate(|_| true).await?;
+        assert_eq!(activate.active_roles, Some(Vec::new()));
+        Result::<()>::Ok(())
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), client_side);
+    followed?;
+    assert!(paired.is_err(), "the host learns that the pairing failed");
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}

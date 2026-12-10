@@ -1286,6 +1286,11 @@ impl Session<'_> {
             bail!("this client is paired; unpair it instead of revoking an approval");
         }
         self.approved = false;
+        // The activation below would end the attempt on the client alone, so the server ends it
+        // first and says why.
+        if self.attempt.is_some() {
+            self.end_attempt(noise, "user_cancelled").await?;
+        }
         self.drop_roles(noise).await?;
         let activate = ServerActivate {
             activities: Vec::new(),
@@ -1756,7 +1761,6 @@ impl Session<'_> {
     }
 
     /// Ends an attempt that answers with `pair/abort`, keeping the connection.
-    #[cfg(feature = "pairing-code")]
     async fn end_attempt(&mut self, noise: &mut TransportState, reason: &str) -> Result<()> {
         self.attempt = None;
         self.discarding_pairing_messages = true;

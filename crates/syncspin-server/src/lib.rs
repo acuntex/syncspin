@@ -697,6 +697,7 @@ impl ServerHandle {
     /// `pairing.md` requires an approval to be revocable by the operator. The connection stays
     /// open and the client falls back to empty activities; its audio stops and it leaves the
     /// group. An approval is also dropped by [`ServerHandle::unpair`] and by a successful pairing.
+    /// A pairing attempt on the connection is aborted with `user_cancelled` first.
     ///
     /// # Errors
     /// Returns an error for a client the operator never approved, for a paired client (whose
