@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect, AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, Event, EventStream,
-    Identity, Sink, VolumePolicy, DEFAULT_PAIRING_TIMEOUT,
+    AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, DEFAULT_PAIRING_TIMEOUT, Event,
+    EventStream, Identity, Sink, VolumePolicy, connect,
 };
 
 /// A sink that accepts every call; these tests never announce a stream.

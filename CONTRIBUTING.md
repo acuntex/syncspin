@@ -48,11 +48,11 @@ own defaults — what a consumer that enables nothing gets. The workspace runs a
 commands are the `test` gate. `--locked` is not optional: the workspace ships a `Cargo.lock`, and a
 test run that silently resolves new versions tells you nothing about the code that will be released.
 
-The MSRV is 1.85 and is checked separately:
+The MSRV is 1.89 and is checked separately:
 
 ```sh
-rustup toolchain install 1.85.0
-RUSTUP_TOOLCHAIN=1.85.0 cargo test --workspace --locked
+rustup toolchain install 1.89.0
+RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked
 ```
 
 The ARMv7 compile guard and the manual run against a real server are described in
@@ -69,7 +69,7 @@ and the four `mutants` shards (`mutants (0)` to `mutants (3)`).
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lint`    | `cargo fmt --check`, clippy without warnings, and the example manifests naming the workspace version.                                                         |
 | `test`    | The hermetic suite on x86_64: the workspace, the pairing features, and the library crates with their own defaults.                                            |
-| `msrv`    | The suite still builds and passes on 1.85.                                                                                                                    |
+| `msrv`    | The suite still builds and passes on 1.89.                                                                                                                    |
 | `arm`     | The crates still compile for ARMv7. The glibc 2.24 baseline itself needs the `zigbuild` run in [`docs/testing.md`](docs/testing.md); CI does not link it yet. |
 | `deny`    | Licences, advisories and sources of every dependency.                                                                                                         |
 | `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                              |
@@ -94,7 +94,7 @@ next to it.
   fallback, no exception for tests.
 - **Never log or paste key material.** No static keys, PSKs, pairing records or Noise handshake
   hashes — not in code, not in test fixtures, not in an issue, not in a commit message.
-- **MSRV 1.85.** A dependency that demands more is pinned or replaced. Raising the MSRV is a
+- **MSRV 1.89.** A dependency that demands more is pinned or replaced. Raising the MSRV is a
   deliberate, documented decision.
 - **A spec deviation needs an entry and a test.** Add it to
   [`docs/spec-deviations.md`](docs/spec-deviations.md) with the reason and what closing it takes,

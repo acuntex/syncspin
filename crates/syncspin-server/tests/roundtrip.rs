@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use syncspin_client::{AudioFrame, Client, ClientConfig, Event, GoodbyeReason, Identity, Sink};
 use syncspin_server::{AudioFormat, Server, ServerConfig, TrackInfo, WriteOutcome};
 use tokio::sync::mpsc;

@@ -54,7 +54,7 @@
 //! Neither this module nor `elligator2` 0.1 has had an external cryptographic review. The
 //! draft vectors pin the arithmetic, not the review.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha512};
 use subtle::ConstantTimeEq;
@@ -432,7 +432,7 @@ mod tests {
     }
 
     fn hex_decode(value: &str) -> Option<Vec<u8>> {
-        if value.len() % 2 != 0 {
+        if !value.len().is_multiple_of(2) {
             return None;
         }
         (0..value.len())

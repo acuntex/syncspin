@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use syncspin_client::storage::Storage;
 use syncspin_client::{
-    connect, AudioMode, ClientConfig, Event, EventStream, Identity, Sink, StoredPsk, VolumePolicy,
-    DEFAULT_PAIRING_TIMEOUT,
+    AudioMode, ClientConfig, DEFAULT_PAIRING_TIMEOUT, Event, EventStream, Identity, Sink,
+    StoredPsk, VolumePolicy, connect,
 };
 use syncspin_core::pairing::token;
 

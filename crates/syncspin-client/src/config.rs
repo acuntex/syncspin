@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use syncspin_core::noise::Identity;
 
 use crate::client::MAX_VOLUME;
@@ -694,42 +694,41 @@ impl ClientConfig {
         }
         // The protocol bounds the reported buffer to 0-5000 ms. `required_lead_time_ms` has no
         // counterpart: the spec gives it no upper bound, so the field's type is the only one.
-        if let Some(min_buffer_ms) = self.min_buffer_ms {
-            if min_buffer_ms > MAX_MIN_BUFFER_MS {
-                bail!(
-                    "ClientConfig::min_buffer_ms is {min_buffer_ms}, outside the \
+        if let Some(min_buffer_ms) = self.min_buffer_ms
+            && min_buffer_ms > MAX_MIN_BUFFER_MS
+        {
+            bail!(
+                "ClientConfig::min_buffer_ms is {min_buffer_ms}, outside the \
                      0-{MAX_MIN_BUFFER_MS} ms the protocol defines"
-                );
-            }
+            );
         }
         if self.pairing_timeout.is_zero() {
             bail!("ClientConfig::pairing_timeout must not be zero");
         }
         #[cfg(feature = "pairing-code")]
         {
-            if let Some(code) = &self.static_pairing_code {
-                if code.len() != STATIC_PAIRING_CODE_LEN
-                    || !code.bytes().all(|byte| byte.is_ascii_digit())
-                {
-                    // The code itself is a credential, so the error names the shape, never the
-                    // value the host passed.
-                    bail!(
-                        "ClientConfig::static_pairing_code must be {STATIC_PAIRING_CODE_LEN} \
+            if let Some(code) = &self.static_pairing_code
+                && (code.len() != STATIC_PAIRING_CODE_LEN
+                    || !code.bytes().all(|byte| byte.is_ascii_digit()))
+            {
+                // The code itself is a credential, so the error names the shape, never the
+                // value the host passed.
+                bail!(
+                    "ClientConfig::static_pairing_code must be {STATIC_PAIRING_CODE_LEN} \
                          ASCII digits"
-                    );
-                }
+                );
             }
             if self.pairing_window.is_zero() {
                 bail!("ClientConfig::pairing_window must not be zero");
             }
-            if let Some(text) = &self.pairing_pending_text {
-                if text.len() > MAX_PAIRING_PENDING_TEXT_LEN {
-                    bail!(
-                        "ClientConfig::pairing_pending_text is {} bytes, more than the \
+            if let Some(text) = &self.pairing_pending_text
+                && text.len() > MAX_PAIRING_PENDING_TEXT_LEN
+            {
+                bail!(
+                    "ClientConfig::pairing_pending_text is {} bytes, more than the \
                          {MAX_PAIRING_PENDING_TEXT_LEN} the protocol allows",
-                        text.len()
-                    );
-                }
+                    text.len()
+                );
             }
             // A descriptor with formats but no channel - or the other way round - is one a server
             // treats as unrecognized, so the client would advertise a method it cannot complete.
@@ -744,13 +743,13 @@ impl ClientConfig {
         // a `path-absolute` (RFC 3986) the other side can append to an authority: a leading slash,
         // and not the `//authority` form.
         #[cfg(feature = "discovery")]
-        if let Some(inbound) = &self.inbound {
-            if !inbound.path.starts_with('/') || inbound.path.starts_with("//") {
-                bail!(
-                    "ClientConfig::inbound.path must be an absolute path such as \
+        if let Some(inbound) = &self.inbound
+            && (!inbound.path.starts_with('/') || inbound.path.starts_with("//"))
+        {
+            bail!(
+                "ClientConfig::inbound.path must be an absolute path such as \
                      \"/sendspin\", not a relative one and not one starting with //"
-                );
-            }
+            );
         }
         Ok(())
     }
@@ -915,8 +914,8 @@ mod tests {
 
     #[test]
     fn a_stored_psk_formats_without_its_key_material() {
-        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
         use base64::Engine as _;
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
         let psk = [0xab; 32];
         let record = StoredPsk {

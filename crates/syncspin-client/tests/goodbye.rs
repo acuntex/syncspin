@@ -13,11 +13,11 @@ mod fake_server;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use syncspin_client::storage::Storage;
 use syncspin_client::{
-    connect, AudioMode, ClientConfig, Event, EventStream, GoodbyeReason, Identity, PskCategory,
-    Sink, StoredPsk, VolumePolicy, DEFAULT_PAIRING_TIMEOUT,
+    AudioMode, ClientConfig, DEFAULT_PAIRING_TIMEOUT, Event, EventStream, GoodbyeReason, Identity,
+    PskCategory, Sink, StoredPsk, VolumePolicy, connect,
 };
 use syncspin_core::messages::{Incoming, ServerUnpair};
 use syncspin_core::noise::psk_id_for;

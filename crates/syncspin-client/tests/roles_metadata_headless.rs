@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect_headless, ClientConfig, ClientHandle, Event, EventStream, Identity, TrackProgress,
+    ClientConfig, ClientHandle, Event, EventStream, Identity, TrackProgress, connect_headless,
 };
 
 /// The roles every test here activates: metadata only.

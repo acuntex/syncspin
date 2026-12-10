@@ -25,7 +25,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use syncspin_core::endpoint::{is_local_address, is_path_absolute};
 use tokio::net::TcpStream;
 
@@ -312,7 +312,7 @@ pub fn discover_servers(discovery: &dyn Discovery) -> Result<Vec<DiscoveredServe
 #[cfg(all(feature = "discovery", feature = "player"))]
 pub use inbound::advertise;
 #[cfg(feature = "discovery")]
-pub use inbound::{advertise_headless, Inbound, DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT};
+pub use inbound::{DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT, Inbound, advertise_headless};
 
 #[cfg(feature = "mdns")]
 mod mdns;
@@ -324,13 +324,13 @@ pub use mdns::MdnsDiscovery;
 mod inbound {
     use std::fmt;
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+    use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     #[cfg(feature = "player")]
     use std::sync::atomic::AtomicU8;
-    use std::sync::Arc;
     use std::time::Duration;
 
-    use anyhow::{anyhow, Context, Result};
+    use anyhow::{Context, Result, anyhow};
     use syncspin_core::pairing::token::encode_v0;
     use tokio::net::{TcpListener, TcpStream};
     #[cfg(feature = "metadata")]
@@ -338,23 +338,23 @@ mod inbound {
     use tokio::sync::{mpsc, oneshot};
     use tokio::task::JoinSet;
     use tokio_tungstenite::accept_hdr_async;
-    use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
-    use tokio_tungstenite::tungstenite::http::header::ORIGIN;
-    use tokio_tungstenite::tungstenite::http::StatusCode;
     use tokio_tungstenite::tungstenite::Error as WsError;
+    use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+    use tokio_tungstenite::tungstenite::http::StatusCode;
+    use tokio_tungstenite::tungstenite::http::header::ORIGIN;
 
-    use super::{ServiceAdvertisement, DEFAULT_SENDSPIN_PATH};
+    use super::{DEFAULT_SENDSPIN_PATH, ServiceAdvertisement};
+    use crate::Discovery;
     use crate::client::{
-        answer_without_session, ClientHandle, ControlHandle, ControlRequest, Event, EventStream,
-        GoodbyeReason, PairingToken,
+        ClientHandle, ControlHandle, ControlRequest, Event, EventStream, GoodbyeReason,
+        PairingToken, answer_without_session,
     };
     use crate::config::ClientConfig;
-    use crate::pairing::{load_or_draw_pairing_psk, PairingPsk};
+    use crate::pairing::{PairingPsk, load_or_draw_pairing_psk};
     use crate::roles::ensure_roles;
     use crate::session::{self, Carried, Transport};
     #[cfg(feature = "player")]
     use crate::sink::Sink;
-    use crate::Discovery;
 
     /// Port `connection.md` recommends for a client's Sendspin endpoint.
     pub const DEFAULT_INBOUND_PORT: u16 = 8928;
@@ -785,7 +785,7 @@ mod inbound {
                 Wakeup::Control(None) => *control = None,
                 Wakeup::Accepted(Ok((stream, _address))) => return Ok(Some(stream)),
                 Wakeup::Accepted(Err(error)) => {
-                    return Err(anyhow!(error).context("failed to accept an inbound connection"))
+                    return Err(anyhow!(error).context("failed to accept an inbound connection"));
                 }
                 Wakeup::Closed => return Ok(None),
             }

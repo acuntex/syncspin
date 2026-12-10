@@ -38,7 +38,7 @@
 //! `0600` on Unix; and it refuses a file whose shape it does not recognise instead of rewriting it.
 //! No key, encoded or raw, appears in its `Debug` output or in an error.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 
 use crate::config::StoredPsk;
 
@@ -165,14 +165,14 @@ mod file {
     use std::path::{Path, PathBuf};
     use std::sync::{Mutex, MutexGuard};
 
-    use anyhow::{anyhow, bail, Result};
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use anyhow::{Result, anyhow, bail};
     use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use serde::{Deserialize, Serialize};
 
     use crate::config::{PskCategory, StoredPsk};
 
-    use super::{evict, Storage};
+    use super::{Storage, evict};
 
     /// Version this build writes and the only one it reads.
     const FORMAT_VERSION: u32 = 1;

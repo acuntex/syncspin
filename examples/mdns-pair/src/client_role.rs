@@ -12,20 +12,20 @@ use std::time::Duration;
 
 #[cfg(feature = "mdns")]
 use anyhow::Context;
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 #[cfg(feature = "mdns")]
 use syncspin_client::discover_servers;
-use syncspin_client::{connect, ClientConfig, ClientHandle, Event, EventStream, Identity, Sink};
+use syncspin_client::{ClientConfig, ClientHandle, Event, EventStream, Identity, Sink, connect};
 
 // The client crate and the server crate both export an `MdnsDiscovery`; each side of the run
 // starts its own daemon, so the alias says which role this one plays.
 #[cfg(feature = "mdns")]
 use syncspin_client::MdnsDiscovery as ClientMdns;
 
+use crate::PLAYER_SUFFIX;
 #[cfg(feature = "mdns")]
 use crate::find::{matching_servers, reachable};
 use crate::sink::Counters;
-use crate::PLAYER_SUFFIX;
 
 /// How long the loop waits between two browse attempts.
 ///

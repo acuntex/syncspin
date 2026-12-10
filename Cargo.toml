@@ -1,11 +1,11 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
 version = "0.5.0"
-edition = "2021"
-rust-version = "1.85"
+edition = "2024"
+rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 authors = ["syncspin contributors"]
 repository = "https://github.com/acuntex/syncspin"
@@ -25,12 +25,13 @@ base64 = "0.23.1"
 elligator2 = { version = "=0.1.0", default-features = false }
 # CPace's explicit key confirmation is HMAC-SHA-512 (§10.4 of the draft). The construction is
 # standard, so it comes from the RustCrypto crate rather than being written here.
-# Held at 0.12: hmac 0.13 requires digest 0.11, which sha2 0.11 pulls in, and
-# that wave declares Rust 1.88 against this workspace's MSRV of 1.85.
+# Held at 0.12 for the direct CPace API (digest 0.10); hmac 0.13 is a separate
+# migration. Snow 0.10.3's transitive sha2 0.11.3 is allowed by MSRV 1.89.
 hmac = { version = "0.12.1", default-features = false }
 serde = "1.0.229"
 serde_json = "1.0.154"
-# Held at 0.10 for the same reason as `hmac` above; see `renovate.json5`.
+# The direct CPace use stays on 0.10; snow 0.10.3 brings sha2 0.11.3
+# transitively. See `renovate.json5`.
 sha2 = "0.10.9"
 # `std` is off on purpose: snow 0.10's `std` feature turns on its optional `ring` dependency,
 # which `deny.toml` bans for the ARMv7 build. The two features below are otherwise its defaults.

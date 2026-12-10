@@ -1,21 +1,21 @@
 //! Wire-format tests: exact JSON keys, envelope round trips, binary framing and fragmentation.
 
 use syncspin_core::framing::{
-    decode_frame, encode_binary, max_audio_payload, reassemble_binary, split_binary, Frame,
-    Reassembler, BINARY_MESSAGE_ID_FRAGMENT, FRAGMENT_FLAGS_RESERVED, FRAGMENT_FLAG_FIRST,
-    FRAGMENT_FLAG_LAST, MAX_PLAINTEXT_LEN, MAX_REASSEMBLED_LEN,
+    BINARY_MESSAGE_ID_FRAGMENT, FRAGMENT_FLAG_FIRST, FRAGMENT_FLAG_LAST, FRAGMENT_FLAGS_RESERVED,
+    Frame, MAX_PLAINTEXT_LEN, MAX_REASSEMBLED_LEN, Reassembler, decode_frame, encode_binary,
+    max_audio_payload, reassemble_binary, split_binary,
 };
 use syncspin_core::messages::{
-    ArtworkChannelState, ArtworkMessage, ArtworkState, AudioChunkHeader, ClientCommand,
-    ClientGoodbye, ClientHello, ClientInit, ClientPairAuth, ClientPairConfirm, ClientPairFinalize,
-    ClientPairInit, ClientPairPending, ClientPairRetry, ClientState, ClientTime, ControllerCommand,
-    DecodeError, DeviceInfo, DynamicPairingCodeMethod, GroupUpdate, Incoming, NoiseHandshake,
+    ARTWORK_ID_BASE, AUDIO_CHUNK_ID, ArtworkChannelState, ArtworkMessage, ArtworkState,
+    AudioChunkHeader, ClientCommand, ClientGoodbye, ClientHello, ClientInit, ClientPairAuth,
+    ClientPairConfirm, ClientPairFinalize, ClientPairInit, ClientPairPending, ClientPairRetry,
+    ClientState, ClientTime, ControllerCommand, DecodeError, DeviceInfo, DynamicPairingCodeMethod,
+    GroupUpdate, Incoming, MAX_ARTWORK_MESSAGE_LEN, NOISE_SUITE, NoiseHandshake, PROTOCOL_VERSION,
     PairAbort, PairingPskMethod, PlayerState, PlayerSupport, ServerActivate, ServerCommand,
     ServerError, ServerHello, ServerInit, ServerPairAuth, ServerPairConfirm, ServerPairFinalize,
     ServerPairInit, ServerState, ServerTime, ServerUnpair, StaticPairingCodeMethod, StreamClear,
     StreamEnd, StreamStart, StreamStartArtwork, StreamStartPlayer, SupportedFormat,
-    SupportedPairMethods, UnpairedAccess, ARTWORK_ID_BASE, AUDIO_CHUNK_ID, MAX_ARTWORK_MESSAGE_LEN,
-    NOISE_SUITE, PROTOCOL_VERSION,
+    SupportedPairMethods, UnpairedAccess,
 };
 
 /// A payload whose first bytes differ, so a reassembled message is easy to verify.
@@ -1076,7 +1076,9 @@ fn stream_start_and_audio_chunk_header_roundtrip() {
     let negative_chunk = negative.encode(&[]);
     assert_eq!(
         negative_chunk,
-        vec![4, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]
+        vec![
+            4, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0
+        ]
     );
     let (parsed, body) = AudioChunkHeader::parse(&negative_chunk).unwrap();
     assert_eq!(parsed, negative);

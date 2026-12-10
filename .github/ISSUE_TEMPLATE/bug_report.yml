@@ -37,7 +37,7 @@ body:
       options:
         - x86_64 Linux
         - ARMv7, glibc 2.24
-        - MSRV 1.85
+        - MSRV 1.89
         - Other
     validations:
       required: true

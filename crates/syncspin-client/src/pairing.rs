@@ -36,13 +36,13 @@ use std::time::{Duration, Instant};
 #[cfg(feature = "pairing-code")]
 use anyhow::bail;
 use anyhow::{Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 #[cfg(feature = "pairing-code")]
-use syncspin_core::pairing::code::commitment;
-#[cfg(feature = "pairing-code")]
 use syncspin_core::pairing::code::DynamicCode;
+#[cfg(feature = "pairing-code")]
+use syncspin_core::pairing::code::commitment;
 #[cfg(feature = "pairing-code")]
 use syncspin_core::pairing::pake::{self, SHARE_LEN, TAG_LEN};
 #[cfg(feature = "pairing-code")]
@@ -54,9 +54,9 @@ use zeroize::Zeroizing;
 use crate::config::CodeFormat;
 use crate::config::{PskCategory, StoredPsk};
 use crate::storage::Storage;
+use syncspin_core::noise::SENTINEL_PSK;
 #[cfg(feature = "pairing-code")]
 use syncspin_core::noise::Suite;
-use syncspin_core::noise::SENTINEL_PSK;
 
 /// Method identifier of the Pairing PSK flow, as it is spelled on the wire.
 pub(crate) const METHOD_PAIRING_PSK: &str = "pairing_psk";

@@ -32,9 +32,9 @@
 
 use std::fmt;
 
-use anyhow::{anyhow, bail, Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
 
@@ -442,14 +442,14 @@ impl Initiator {
         suite: Suite,
         prologue: &[u8],
     ) -> Result<Initiator> {
-        if let Some(announced) = announced_suite_from_prologue(prologue)? {
-            if announced != suite {
-                bail!(
-                    "the `client/init` in the prologue announces the cipher suite `{announced}`, \
+        if let Some(announced) = announced_suite_from_prologue(prologue)?
+            && announced != suite
+        {
+            bail!(
+                "the `client/init` in the prologue announces the cipher suite `{announced}`, \
                      so this handshake cannot run `{suite}`; the suite a peer announced is \
                      refused when it differs, never substituted"
-                );
-            }
+            );
         }
         Initiator::build(identity, peer_public, suite, prologue)
     }
@@ -1104,8 +1104,8 @@ mod tests {
         assert_eq!(
             initiator_key_from_prologue(&prologue(&id)).expect("a canonical key is accepted"),
             {
-                use base64::engine::general_purpose::URL_SAFE_NO_PAD;
                 use base64::Engine as _;
+                use base64::engine::general_purpose::URL_SAFE_NO_PAD;
                 let bytes = URL_SAFE_NO_PAD.decode(&id).expect("the id is base64url");
                 let mut key = [0u8; 32];
                 key.copy_from_slice(&bytes);

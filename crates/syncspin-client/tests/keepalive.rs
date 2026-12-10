@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect, AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, Event, EventStream,
-    Identity, Sink, VolumePolicy, DEFAULT_PAIRING_TIMEOUT, INITIAL_BACKOFF,
+    AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, DEFAULT_PAIRING_TIMEOUT, Event,
+    EventStream, INITIAL_BACKOFF, Identity, Sink, VolumePolicy, connect,
 };
 use syncspin_core::messages::{GroupUpdate, Incoming};
 

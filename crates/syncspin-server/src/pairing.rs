@@ -23,9 +23,9 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use anyhow::{Context, Result, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 #[cfg(feature = "pairing-code")]
 use syncspin_core::messages::PairAbort;
@@ -34,7 +34,7 @@ use syncspin_core::messages::{
     ClientPairAuth, ClientPairConfirm, ServerPairAuth, ServerPairConfirm, ServerPairInit,
 };
 use syncspin_core::messages::{ClientPairFinalize, ClientPairInit, Incoming, ServerPairFinalize};
-use syncspin_core::noise::{Suite, SENTINEL_PSK};
+use syncspin_core::noise::{SENTINEL_PSK, Suite};
 use zeroize::Zeroizing;
 
 /// How long one attempt may stay unfinished before the server cancels it.
@@ -988,16 +988,18 @@ mod tests {
         attempt
             .on_pair_init(&pair_init(None), &[0x11; 32])
             .expect("the init is accepted");
-        assert!(attempt
-            .on_finalize(
-                &ClientPairFinalize {
-                    long_term_psk: None,
-                    wrapped_psk: Some("a".repeat(64)),
-                },
-                Suite::ChaChaPoly,
-                None,
-            )
-            .is_err());
+        assert!(
+            attempt
+                .on_finalize(
+                    &ClientPairFinalize {
+                        long_term_psk: None,
+                        wrapped_psk: Some("a".repeat(64)),
+                    },
+                    Suite::ChaChaPoly,
+                    None,
+                )
+                .is_err()
+        );
     }
 
     #[test]
@@ -1302,13 +1304,15 @@ mod tests {
         assert!(
             Attempt::code(PairingMethod::PairingPsk, None, 1, DEFAULT_PAIRING_TIMEOUT).is_err()
         );
-        assert!(Attempt::code(
-            PairingMethod::StaticCode,
-            Some(CodeFormat::Digits),
-            1,
-            DEFAULT_PAIRING_TIMEOUT
-        )
-        .is_err());
+        assert!(
+            Attempt::code(
+                PairingMethod::StaticCode,
+                Some(CodeFormat::Digits),
+                1,
+                DEFAULT_PAIRING_TIMEOUT
+            )
+            .is_err()
+        );
         assert!(
             Attempt::code(PairingMethod::DynamicCode, None, 1, DEFAULT_PAIRING_TIMEOUT).is_err()
         );

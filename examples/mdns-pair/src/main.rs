@@ -34,7 +34,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 use syncspin_client::{AudioFormat, MAX_PLAYER_NAME_LEN};
 #[cfg(feature = "mdns")]
 use syncspin_client::{GoodbyeReason, Identity};

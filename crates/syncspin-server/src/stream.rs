@@ -13,8 +13,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use syncspin_core::messages::{PlayerSupport, StreamStartPlayer};
 
 use crate::group::Group;
@@ -234,7 +234,7 @@ impl AudioFormat {
         }
         match &self.codec {
             Codec::Pcm | Codec::Flac => {
-                if self.bit_depth == 0 || self.bit_depth % 8 != 0 {
+                if self.bit_depth == 0 || !self.bit_depth.is_multiple_of(8) {
                     bail!(
                         "the {} stream format has a bit depth of {}, which is not a whole number of \
                          bytes",

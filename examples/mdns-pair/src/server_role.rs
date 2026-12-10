@@ -12,7 +12,7 @@ use std::time::Duration;
 use anyhow::Result;
 use syncspin_server::{Event, Server, ServerConfig, StreamWriter, TrackInfo};
 use tokio::sync::oneshot;
-use tokio::time::{interval, MissedTickBehavior};
+use tokio::time::{MissedTickBehavior, interval};
 
 use crate::{CHUNK_BYTES, CHUNK_MS};
 
@@ -125,10 +125,9 @@ pub async fn serve(
                     // characters instead of letting them reach the terminal.
                     println!("client left: {reason:?}");
                     live = live.saturating_sub(1);
-                    if live == 0 {
-                        if let Some(departure) = departure.take() {
-                            let _ = departure.send(());
-                        }
+                    if live == 0
+                        && let Some(departure) = departure.take() {
+                        let _ = departure.send(());
                     }
                 }
                 Some(Event::StreamStarted) => println!("stream started"),

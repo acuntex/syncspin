@@ -22,9 +22,9 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    advertise, connect, AudioFormat, AudioFrame, ClientConfig, DiscoveredServer, Discovery, Event,
-    EventStream, GoodbyeReason, Identity, Inbound, ServiceAdvertisement, Sink, CLIENT_SERVICE_TYPE,
-    DEFAULT_INBOUND_PORT, DEFAULT_SENDSPIN_PATH, SERVER_SERVICE_TYPE,
+    AudioFormat, AudioFrame, CLIENT_SERVICE_TYPE, ClientConfig, DEFAULT_INBOUND_PORT,
+    DEFAULT_SENDSPIN_PATH, DiscoveredServer, Discovery, Event, EventStream, GoodbyeReason,
+    Identity, Inbound, SERVER_SERVICE_TYPE, ServiceAdvertisement, Sink, advertise, connect,
 };
 
 /// A sink that accepts every call and keeps nothing; these tests never announce a stream.
@@ -329,10 +329,10 @@ async fn a_second_server_is_rejected_with_concurrent_attempt() {
 /// A request that carries an `Origin` header is refused, and the client keeps serving.
 #[tokio::test]
 async fn an_upgrade_with_an_origin_header_is_rejected() {
+    use tokio_tungstenite::tungstenite::Error as WsError;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::tungstenite::http::header::ORIGIN;
     use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
-    use tokio_tungstenite::tungstenite::Error as WsError;
 
     let discovery = Arc::new(RecordingDiscovery::default());
     let (mut handle, _events) = advertise(inbound_config(discovery.clone()), Box::new(NullSink))
@@ -371,8 +371,8 @@ async fn an_upgrade_with_an_origin_header_is_rejected() {
 /// A request for another path is not this client's endpoint.
 #[tokio::test]
 async fn an_upgrade_for_another_path_is_refused() {
-    use tokio_tungstenite::tungstenite::http::StatusCode;
     use tokio_tungstenite::tungstenite::Error as WsError;
+    use tokio_tungstenite::tungstenite::http::StatusCode;
 
     let discovery = Arc::new(RecordingDiscovery::default());
     let (mut handle, _events) = advertise(inbound_config(discovery.clone()), Box::new(NullSink))

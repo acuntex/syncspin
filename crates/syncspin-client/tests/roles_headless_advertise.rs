@@ -13,8 +13,8 @@ use std::time::Duration;
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    advertise_headless, ClientConfig, DiscoveredServer, Discovery, Event, Identity, Inbound,
-    ServiceAdvertisement, DEFAULT_SENDSPIN_PATH,
+    ClientConfig, DEFAULT_SENDSPIN_PATH, DiscoveredServer, Discovery, Event, Identity, Inbound,
+    ServiceAdvertisement, advertise_headless,
 };
 
 /// A [`Discovery`] that keeps the records it was asked to publish.

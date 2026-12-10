@@ -12,7 +12,7 @@
 //! implementation agree.
 #![cfg(feature = "pairing-code")]
 
-use syncspin_core::pairing::code::{commitment, DynamicCode};
+use syncspin_core::pairing::code::{DynamicCode, commitment};
 use syncspin_core::pairing::token::decode;
 
 /// The handshake hash of the vector: `0x00, 0x01, ... 0x1f`.

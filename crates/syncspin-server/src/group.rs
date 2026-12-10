@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use syncspin_core::messages::{
     AudioChunkHeader, ClientState, ControllerCommand, ControllerState, GroupUpdate, Incoming,
     Metadata, Progress, ServerActivate, ServerState, StreamClear, StreamEnd, StreamStart,
@@ -40,8 +40,8 @@ use syncspin_core::messages::{
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
-use crate::stream::{AudioFormat, Codec, TrackInfo, WriteError, WriteOutcome};
 use crate::Event;
+use crate::stream::{AudioFormat, Codec, TrackInfo, WriteError, WriteOutcome};
 
 /// The role a client outputs audio with.
 pub(crate) const PLAYER_ROLE: &str = "player@v1";
@@ -430,17 +430,17 @@ impl Group {
         if state.controller.is_some() || state.metadata.is_some() {
             send_to(&sender, Incoming::ServerState(state));
         }
-        if roles.iter().any(|role| role == METADATA_ROLE) {
-            if let Some(scheduled) = inner.scheduled_metadata(now) {
-                send_to(
-                    &sender,
-                    Incoming::ServerState(ServerState {
-                        controller: None,
-                        metadata: Some(scheduled),
-                        ..Default::default()
-                    }),
-                );
-            }
+        if roles.iter().any(|role| role == METADATA_ROLE)
+            && let Some(scheduled) = inner.scheduled_metadata(now)
+        {
+            send_to(
+                &sender,
+                Incoming::ServerState(ServerState {
+                    controller: None,
+                    metadata: Some(scheduled),
+                    ..Default::default()
+                }),
+            );
         }
         send_to(&sender, Incoming::GroupUpdate(inner.group_update()));
 
@@ -491,14 +491,13 @@ impl Group {
         }
         // A member that stops being available must not stall an armed anchor; a report it already
         // sent still names a trigger that was transmitted, so it keeps anchoring.
-        if !state.available {
-            if let Some(anchor) = inner
+        if !state.available
+            && let Some(anchor) = inner
                 .stream
                 .as_mut()
                 .and_then(|stream| stream.anchor.as_mut())
-            {
-                anchor.drop_pending(member);
-            }
+        {
+            anchor.drop_pending(member);
         }
         let new_lead = inner.group_lead_us();
         if new_lead > old_lead {
@@ -765,7 +764,7 @@ impl Group {
         let mut next_carry = None;
         let duration = match (&format.codec, duration) {
             (Codec::Pcm, None) => {
-                if bytes.len() % format.frame_bytes() != 0 {
+                if !bytes.len().is_multiple_of(format.frame_bytes()) {
                     return WriteOutcome::Dropped(WriteError::Incomplete);
                 }
                 // The remainder is only kept once the chunk is accepted, so a refused chunk that
@@ -823,12 +822,11 @@ impl Group {
                 let held_bytes = stream.held.iter().fold(0u64, |total, (held, _)| {
                     total.saturating_add(framed(held.len()))
                 });
-                if let Some(room) = room {
-                    if !stream.held.is_empty()
-                        && held_bytes.saturating_add(framed(bytes.len())) > room
-                    {
-                        return WriteOutcome::Dropped(WriteError::Backpressure);
-                    }
+                if let Some(room) = room
+                    && !stream.held.is_empty()
+                    && held_bytes.saturating_add(framed(bytes.len())) > room
+                {
+                    return WriteOutcome::Dropped(WriteError::Backpressure);
                 }
                 if let Some(carry) = next_carry {
                     stream.pcm_carry = carry;
@@ -947,46 +945,42 @@ impl Group {
         inner.members[index].start_gate = false;
 
         let mut recorded = false;
-        if anchor {
-            if let Some(held) = inner
+        if anchor
+            && let Some(held) = inner
                 .stream
                 .as_mut()
                 .and_then(|stream| stream.anchor.as_mut())
-            {
-                if held.pending.contains(&member) {
-                    if let Some(t) = t {
-                        held.reported.push((member, t));
-                    }
-                    held.pending.retain(|id| *id != member);
-                    recorded = true;
-                }
-            }
-        }
-        if !recorded {
+            && held.pending.contains(&member)
+        {
             if let Some(t) = t {
-                if !inner.members[index].plays() {
-                    if was_gated {
-                        // Not ready now, but it waited for this start: keep the floor for when it
-                        // returns. `start_at` only matters to a streaming member.
-                        let floor = t.saturating_add(inner.members[index].member_lead_us());
-                        let old = inner.members[index].start_at;
-                        inner.members[index].start_at = old.max(floor);
-                    }
-                } else {
-                    // Only a member that waited for this start takes its own lead from the
-                    // report: one that already streams again (it left and returned during the
-                    // anchor) would otherwise skip chunks the group has been sending it, an
-                    // audible hole in a running stream.
-                    let member_lead = if was_gated {
-                        t.saturating_add(inner.members[index].member_lead_us())
-                    } else {
-                        0
-                    };
-                    let next_us = inner.stream.as_ref().map_or(0, |stream| stream.next_us);
+                held.reported.push((member, t));
+            }
+            held.pending.retain(|id| *id != member);
+            recorded = true;
+        }
+        if !recorded && let Some(t) = t {
+            if !inner.members[index].plays() {
+                if was_gated {
+                    // Not ready now, but it waited for this start: keep the floor for when it
+                    // returns. `start_at` only matters to a streaming member.
+                    let floor = t.saturating_add(inner.members[index].member_lead_us());
                     let old = inner.members[index].start_at;
-                    inner.members[index].start_at =
-                        old.max(next_us).max(member_lead).max(now.saturating_add(1));
+                    inner.members[index].start_at = old.max(floor);
                 }
+            } else {
+                // Only a member that waited for this start takes its own lead from the
+                // report: one that already streams again (it left and returned during the
+                // anchor) would otherwise skip chunks the group has been sending it, an
+                // audible hole in a running stream.
+                let member_lead = if was_gated {
+                    t.saturating_add(inner.members[index].member_lead_us())
+                } else {
+                    0
+                };
+                let next_us = inner.stream.as_ref().map_or(0, |stream| stream.next_us);
+                let old = inner.members[index].start_at;
+                inner.members[index].start_at =
+                    old.max(next_us).max(member_lead).max(now.saturating_add(1));
             }
         }
         inner.check_anchor_at(now);
@@ -1237,16 +1231,14 @@ impl Inner {
             anchor: anchoring,
             reset: anchoring,
         });
-        if anchoring {
-            if let Some(anchor) = self
+        if anchoring
+            && let Some(anchor) = self
                 .stream
                 .as_mut()
                 .and_then(|stream| stream.anchor.as_mut())
-            {
-                if !anchor.pending.contains(&id) {
-                    anchor.pending.push(id);
-                }
-            }
+            && !anchor.pending.contains(&id)
+        {
+            anchor.pending.push(id);
         }
     }
 
@@ -2964,10 +2956,10 @@ mod tests {
         group.seek(Duration::from_secs(30));
         let mut saw_clear = false;
         while let Ok(outbound) = receiver.try_recv() {
-            if let Outbound::Trigger { message, .. } = outbound {
-                if matches!(*message, Incoming::StreamClear(_)) {
-                    saw_clear = true;
-                }
+            if let Outbound::Trigger { message, .. } = outbound
+                && matches!(*message, Incoming::StreamClear(_))
+            {
+                saw_clear = true;
             }
         }
         assert!(!saw_clear, "a seek while paused sends no clear");

@@ -107,12 +107,12 @@ jobs:
     # `rust-toolchain.toml` pins `stable` and wins over a job-level toolchain
     # selection, so this job must override the file explicitly. Without
     # `RUSTUP_TOOLCHAIN` the MSRV gate would silently test the current stable
-    # (1.95) and pass while 1.85 is broken.
+    # (1.95) and pass while 1.89 is broken.
     env:
-      RUSTUP_TOOLCHAIN: "1.85.0"
+      RUSTUP_TOOLCHAIN: "1.89.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: dtolnay/rust-toolchain@1.89.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: toolchain in use
         run: |
@@ -122,7 +122,7 @@ jobs:
         run: cargo test --workspace --locked
       # The pairing crates pull `elligator2`, `chacha20poly1305` and `hmac`, all
       # optional. Without this step a dependency bump could raise their MSRV and
-      # the gate would stay green while 1.85 consumers cannot build.
+      # the gate would stay green while 1.89 consumers cannot build.
       - name: cargo test with every feature (MSRV)
         run: cargo test --workspace --features pairing-code,storage-file --locked
 

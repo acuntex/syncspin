@@ -33,13 +33,13 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 #[cfg(feature = "mdns")]
 use syncspin_server::MdnsDiscovery;
 use syncspin_server::{
-    Discovery, Event, Identity, Server, ServerConfig, StreamWriter, TrackInfo, MAX_SERVER_NAME_LEN,
+    Discovery, Event, Identity, MAX_SERVER_NAME_LEN, Server, ServerConfig, StreamWriter, TrackInfo,
 };
-use tokio::time::{interval, sleep_until, Instant, MissedTickBehavior};
+use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 
 /// Sample rate of the demo stream, the rate every player must support.
 const SAMPLE_RATE: u32 = 48_000;
@@ -313,10 +313,9 @@ async fn run(options: Options) -> Result<()> {
                     approved,
                 }) => {
                     eprintln!("{name} connected as {client_id} (approved: {approved})");
-                    if !approved {
-                        if let Err(error) = server.approve(&client_id).await {
-                            eprintln!("could not approve {client_id}: {error}");
-                        }
+                    if !approved
+                        && let Err(error) = server.approve(&client_id).await {
+                        eprintln!("could not approve {client_id}: {error}");
                     }
                     approved_client = Some(client_id);
                 }

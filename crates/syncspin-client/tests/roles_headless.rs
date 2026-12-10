@@ -9,7 +9,7 @@ mod fake_server;
 use std::time::Duration;
 
 use fake_server::{FakeServer, ServerOptions};
-use syncspin_client::{connect_headless, ClientConfig, ClientHandle, Event, EventStream, Identity};
+use syncspin_client::{ClientConfig, ClientHandle, Event, EventStream, Identity, connect_headless};
 
 /// Builds a configuration for `server`.
 fn config_for(server: &FakeServer) -> ClientConfig {

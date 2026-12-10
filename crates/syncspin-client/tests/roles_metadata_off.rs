@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
-use syncspin_client::{connect, AudioFormat, AudioFrame, ClientConfig, Identity, Sink};
+use syncspin_client::{AudioFormat, AudioFrame, ClientConfig, Identity, Sink, connect};
 
 /// A sink that accepts every call; these tests never announce a stream.
 struct NullSink;

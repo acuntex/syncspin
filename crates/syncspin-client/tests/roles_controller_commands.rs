@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect_headless, ClientConfig, ClientHandle, Event, EventStream, Identity, RepeatMode,
+    ClientConfig, ClientHandle, Event, EventStream, Identity, RepeatMode, connect_headless,
 };
 
 async fn start() -> (FakeServer, EventStream, ClientHandle) {

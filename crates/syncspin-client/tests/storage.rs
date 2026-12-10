@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
-use syncspin_client::storage::{evict, persist_pairing, Storage, MAX_PAIRINGS};
+use syncspin_client::storage::{MAX_PAIRINGS, Storage, evict, persist_pairing};
 use syncspin_client::{PskCategory, StoredPsk};
 
 /// Builds a record whose key is derived from `server_id`, so a test can tell records apart.
@@ -294,8 +294,8 @@ mod files {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use syncspin_client::storage::FileStorage;
 
     use super::*;
@@ -508,10 +508,12 @@ mod files {
         reopened
             .remove_pairing("c")
             .expect("the file removes a record");
-        assert!(reopened
-            .load_pairings()
-            .expect("an empty file loads")
-            .is_empty());
+        assert!(
+            reopened
+                .load_pairings()
+                .expect("an empty file loads")
+                .is_empty()
+        );
         drop(reopened);
         FileStorage::new(&path).expect("an empty store is still a store this build owns");
         assert!(

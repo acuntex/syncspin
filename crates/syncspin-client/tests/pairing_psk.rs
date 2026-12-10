@@ -14,11 +14,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use syncspin_client::storage::Storage;
 use syncspin_client::{
-    connect, AudioMode, ClientConfig, ClientHandle, Event, EventStream, Identity, PairingFailure,
-    PskCategory, Sink, StoredPsk, StreamEndReason, VolumePolicy, DEFAULT_PAIRING_TIMEOUT,
+    AudioMode, ClientConfig, ClientHandle, DEFAULT_PAIRING_TIMEOUT, Event, EventStream, Identity,
+    PairingFailure, PskCategory, Sink, StoredPsk, StreamEndReason, VolumePolicy, connect,
 };
 use syncspin_core::messages::{PairingActivation, ServerActivate};
 use syncspin_core::noise::psk_id_for;
@@ -1102,7 +1102,7 @@ async fn a_rehandshake_to_an_unknown_key_closes_without_a_second_message() {
             match server.observation().await {
                 Some(Observation::RehandshakeMessage2) => break false,
                 Some(Observation::ClosedBeforeMessage2) | Some(Observation::Closed) | None => {
-                    break true
+                    break true;
                 }
                 Some(_) => continue,
             }

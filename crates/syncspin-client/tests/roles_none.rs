@@ -11,7 +11,7 @@
     feature = "color"
 )))]
 
-use syncspin_client::{connect_headless, ClientConfig, Identity};
+use syncspin_client::{ClientConfig, Identity, connect_headless};
 
 #[tokio::test]
 async fn a_build_without_roles_refuses_to_connect() {
@@ -32,8 +32,8 @@ async fn a_build_without_roles_refuses_to_advertise() {
     use std::sync::Arc;
 
     use syncspin_client::{
-        advertise_headless, DiscoveredServer, Discovery, Inbound, ServiceAdvertisement,
-        DEFAULT_SENDSPIN_PATH,
+        DEFAULT_SENDSPIN_PATH, DiscoveredServer, Discovery, Inbound, ServiceAdvertisement,
+        advertise_headless,
     };
 
     struct Silent;

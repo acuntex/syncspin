@@ -13,7 +13,7 @@
 #![cfg(feature = "pairing-code")]
 
 use syncspin_core::noise::Suite;
-use syncspin_core::pairing::wrap::{k_wrap, unwrap, wrap, NONCE_LABEL, PSK_LABEL};
+use syncspin_core::pairing::wrap::{NONCE_LABEL, PSK_LABEL, k_wrap, unwrap, wrap};
 
 /// A 32-byte `sid` for the first pinned vector.
 const SID: [u8; 32] = [0x11; 32];
