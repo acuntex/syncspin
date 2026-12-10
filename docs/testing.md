@@ -564,8 +564,8 @@ nothing answers.
 
 ## Manual Music Assistant check for metadata, artwork and color (partly performed)
 
-The scheduled metadata delivery and `Event::TrackCleared` are covered by the fake-server suites only. The role files were read from the specification at the
-commit named in `docs/spec-deviations.md`, and the behaviour of Music Assistant's artwork and color
+The scheduled metadata delivery and `Event::TrackCleared` are covered by the fake-server suites only. The
+role files were read from the specification at the commit named in `docs/spec-deviations.md`, and the behaviour of Music Assistant's artwork and color
 senders (which legacy forms it may still use) is unverified.
 
 **Partly performed 2026-12-10** at commit 6c3ed19 against the server above: title and artist, a
@@ -573,4 +573,4 @@ senders (which legacy forms it may still use) is unverified.
 compared: the moment of `Event::Track` with the audible change, with a scheduled update pending.
 
 A manual run has to connect a client with the metadata, artwork and color roles, change tracks with a scheduled update
-pending and compare the moment of `Event::Track` with the audible change. It has not been done.
+pending and compare the moment of `Event::Track` with the audible change. The whole run has not been done.
