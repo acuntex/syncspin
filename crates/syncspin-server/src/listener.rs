@@ -784,45 +784,10 @@ impl Session<'_> {
                         None => std::future::pending().await,
                     }
                 } => match outgoing {
-                    Some(Outbound::Message(message)) => {
-                        let mut message = message;
-                        // The stamp is taken at the send, never at enqueue: a queued message waits
-                        // behind audio, and its transmit time is what a receiver measures.
-                        stamp_transmitted(&mut message, self.group.now_us());
-                        if self.send_control(noise, &message).await.is_err() {
+                    Some(outbound) => {
+                        if self.deliver(noise, outbound).await.is_err() {
                             break "connection lost".to_owned();
                         }
-                    }
-                    Some(Outbound::Trigger {
-                        message,
-                        epoch,
-                        anchor,
-                        reset,
-                    }) => {
-                        // The group anchors a restart on the instant its trigger was sent, and
-                        // reports the same reading; a report for a superseded epoch changes
-                        // nothing.
-                        let now = self.group.now_us();
-                        let mut message = message;
-                        let transmitted = stamp_transmitted(&mut message, now);
-                        if self.send_control(noise, &message).await.is_err() {
-                            break "connection lost".to_owned();
-                        }
-                        if let Some(member) = self.member {
-                            self.group
-                                .trigger_sent(member, epoch, anchor, reset, transmitted);
-                        }
-                    }
-                    Some(Outbound::Audio { mut chunk, transmitted }) => {
-                        // `send_ahead` is stamped immediately before encryption, from the same
-                        // clock the timestamp was placed on; the timestamp itself is untouched.
-                        stamp_send_ahead(&mut chunk, self.group.now_us());
-                        if self.connection.send_plaintext(noise, chunk).await.is_err() {
-                            break "connection lost".to_owned();
-                        }
-                        // The group counts a chunk until this report arrives; a failed write ends
-                        // the connection instead of leaving the member's queue outstanding.
-                        transmitted.store(true, Ordering::Relaxed);
                     }
                     // The group is dropped only when the server is, so this is the shutdown path.
                     None => {
@@ -895,6 +860,73 @@ impl Session<'_> {
         }
         let _ = self.events.send(Event::ClientLeft { reason });
         Ok(())
+    }
+
+    /// Sends one message of the group's queue.
+    async fn deliver(&mut self, noise: &mut TransportState, outbound: Outbound) -> Result<()> {
+        match outbound {
+            Outbound::Message(mut message) => {
+                // The stamp is taken at the send, never at enqueue: a queued message waits
+                // behind audio, and its transmit time is what a receiver measures.
+                stamp_transmitted(&mut message, self.group.now_us());
+                self.send_control(noise, &message).await?;
+            }
+            Outbound::Trigger {
+                mut message,
+                epoch,
+                anchor,
+                reset,
+            } => {
+                // The group anchors a restart on the instant its trigger was sent, and reports
+                // the same reading; a report for a superseded epoch changes nothing.
+                let now = self.group.now_us();
+                let transmitted = stamp_transmitted(&mut message, now);
+                self.send_control(noise, &message).await?;
+                if let Some(member) = self.member {
+                    self.group
+                        .trigger_sent(member, epoch, anchor, reset, transmitted);
+                }
+            }
+            Outbound::Audio {
+                mut chunk,
+                transmitted,
+            } => {
+                // `send_ahead` is stamped immediately before encryption, from the same clock the
+                // timestamp was placed on; the timestamp itself is untouched.
+                stamp_send_ahead(&mut chunk, self.group.now_us());
+                self.connection.send_plaintext(noise, chunk).await?;
+                // The group counts a chunk until this report arrives; a failed write ends the
+                // connection instead of leaving the member's queue outstanding.
+                transmitted.store(true, Ordering::Relaxed);
+            }
+        }
+        Ok(())
+    }
+
+    /// Keeps the group from cancelling the attempt that starts now.
+    ///
+    /// What the group queued before the hold goes out first: an activation sent after the pairing
+    /// activation would end the attempt.
+    async fn hold_for_attempt(&mut self, noise: &mut TransportState) -> Result<()> {
+        let Some(member) = self.member else {
+            return Ok(());
+        };
+        self.group.hold_activations(member);
+        while let Some(Ok(outbound)) = self
+            .outbound
+            .as_mut()
+            .map(mpsc::UnboundedReceiver::try_recv)
+        {
+            self.deliver(noise, outbound).await?;
+        }
+        Ok(())
+    }
+
+    /// Lets the group declare its state again once the attempt is over.
+    fn release_after_attempt(&self) {
+        if let Some(member) = self.member {
+            self.group.release_activations(member);
+        }
     }
 
     /// Whether a frame arrived after the keepalive ping went out.
@@ -1254,6 +1286,11 @@ impl Session<'_> {
             bail!("this client is paired; unpair it instead of revoking an approval");
         }
         self.approved = false;
+        // The activation below would end the attempt on the client alone, so the server ends it
+        // first and says why.
+        if self.attempt.is_some() {
+            self.end_attempt(noise, "user_cancelled").await?;
+        }
         self.drop_roles(noise).await?;
         let activate = ServerActivate {
             activities: Vec::new(),
@@ -1289,6 +1326,7 @@ impl Session<'_> {
                 self.drop_roles(noise).await?;
             }
         }
+        self.hold_for_attempt(noise).await?;
         if swap {
             self.rehandshake(noise, pairing_psk, CATEGORY_PAIRING)
                 .await
@@ -1361,6 +1399,7 @@ impl Session<'_> {
             )?;
             self.pairing_index = attempt.index();
             self.discarding_pairing_messages = false;
+            self.hold_for_attempt(noise).await?;
             self.send_pairing_activation(noise, method, format, None)
                 .await?;
             self.attempt = Some(attempt);
@@ -1645,6 +1684,7 @@ impl Session<'_> {
     /// Handles `pair/abort` from the client: ends the attempt and keeps the connection.
     fn on_pair_abort(&mut self, reason: String) {
         if self.attempt.take().is_some() {
+            self.release_after_attempt();
             self.discarding_pairing_messages = true;
             let _ = self.events.send(Event::PairingFailed {
                 client_id: self.client_id.clone(),
@@ -1713,6 +1753,7 @@ impl Session<'_> {
         self.credential_mismatch = false;
         self.pairing_index = 0;
         self.activate_roles(noise).await?;
+        self.release_after_attempt();
         if let Some(reply) = self.pending_pair_reply.take() {
             let _ = reply.send(Ok(()));
         }
@@ -1720,13 +1761,13 @@ impl Session<'_> {
     }
 
     /// Ends an attempt that answers with `pair/abort`, keeping the connection.
-    #[cfg(feature = "pairing-code")]
     async fn end_attempt(&mut self, noise: &mut TransportState, reason: &str) -> Result<()> {
         self.attempt = None;
         self.discarding_pairing_messages = true;
         self.connection
             .send_json(noise, &Attempt::abort(reason))
             .await?;
+        self.release_after_attempt();
         let _ = self.events.send(Event::PairingFailed {
             client_id: self.client_id.clone(),
             reason: reason.to_owned(),
@@ -1775,7 +1816,9 @@ impl Session<'_> {
             pairing: None,
         };
         self.send_control(noise, &Incoming::ServerActivate(activate))
-            .await
+            .await?;
+        self.release_after_attempt();
+        Ok(())
     }
 
     /// Removes the record, tells the client and ends the connection.

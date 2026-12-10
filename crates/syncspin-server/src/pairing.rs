@@ -28,12 +28,12 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 #[cfg(feature = "pairing-code")]
-use syncspin_core::messages::PairAbort;
-#[cfg(feature = "pairing-code")]
 use syncspin_core::messages::{
     ClientPairAuth, ClientPairConfirm, ServerPairAuth, ServerPairConfirm, ServerPairInit,
 };
-use syncspin_core::messages::{ClientPairFinalize, ClientPairInit, Incoming, ServerPairFinalize};
+use syncspin_core::messages::{
+    ClientPairFinalize, ClientPairInit, Incoming, PairAbort, ServerPairFinalize,
+};
 use syncspin_core::noise::{SENTINEL_PSK, Suite};
 use zeroize::Zeroizing;
 
@@ -860,7 +860,6 @@ impl Attempt {
     }
 
     /// Returns the `pair/abort` that ends an attempt for `reason`.
-    #[cfg(feature = "pairing-code")]
     pub(crate) fn abort(reason: &str) -> Incoming {
         Incoming::PairAbort(PairAbort {
             reason: reason.to_owned(),
