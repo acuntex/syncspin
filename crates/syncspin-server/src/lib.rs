@@ -785,7 +785,8 @@ impl ServerHandle {
     /// # Errors
     /// Returns an error for a client without a live connection or approval, for a method the
     /// client did not offer, for a dynamic attempt without an emission format or a static one
-    /// with one, and for a build without the `pairing-code` feature.
+    /// with one, and for a build without the `pairing-code` feature. If the re-handshake of a
+    /// paired client fails, the connection ends as well.
     pub async fn start_pairing(
         &self,
         client_id: &str,
