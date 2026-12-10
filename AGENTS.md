@@ -6,23 +6,24 @@ protocol it speaks (see the spec's `TRADEMARKS.md`).
 
 This file is for agents and contributors working in this repository.
 
+Language: talk to users in German (another language on request); repository, issue, pull request and
+commit text is English.
+
 ## Layout
 
-| Path                      | Contents                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `crates/syncspin-core/`   | Noise handshake, framing, messages, clock filter. No transport, no device code.  |
-| `crates/syncspin-client/` | Client session loop, `Sink` trait, event stream.                                 |
-| `crates/syncspin-server/` | Listener, one group, roles, streams, pairing and discovery (`0.2`).              |
-| `examples/player-pipe/`   | Runnable reference player: PCM on stdout, status lines on stderr.                |
-| `examples/server-demo/`   | Runnable reference server: approves one client and streams a tone.               |
-| `examples/mdns-pair/`     | One-command mDNS smoke test: advertises, discovers, approves, streams, exits.    |
-| `docs/`                   | Design, spec deviations and the testing handbook.                                |
-| `docs/factory/`           | The code factory: process, role and phase prompts, the human guide.              |
-| `scripts/`                | Gate, code factory driver, agent generator and their tests, plus the CI helpers. |
-| `.githooks/`              | Driver-only git hooks of the code factory (stamp check, push guard).             |
-| `.opencode/`, `.claude/`  | Generated agent files and project settings for OpenCode and Claude Code.         |
-| `opencode.json`           | OpenCode project permissions.                                                    |
-| `CLAUDE.md`               | A git symlink to this file; edit `AGENTS.md`, never the link.                    |
+| Path                      | Contents                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `crates/syncspin-core/`   | Noise handshake, framing, messages, clock filter. No transport, no device code. |
+| `crates/syncspin-client/` | Client session loop, `Sink` trait, event stream.                                |
+| `crates/syncspin-server/` | Listener, one group, roles, streams, pairing and discovery (`0.2`).             |
+| `examples/player-pipe/`   | Runnable reference player: PCM on stdout, status lines on stderr.               |
+| `examples/server-demo/`   | Runnable reference server: approves one client and streams a tone.              |
+| `examples/mdns-pair/`     | One-command mDNS smoke test: advertises, discovers, approves, streams, exits.   |
+| `docs/`                   | Design, spec deviations, the testing handbook and the process diagrams.         |
+| `scripts/`                | Role matrix, coverage, release and commit message checks.                       |
+| `.claude/`                | Agent settings, skills, the reviewer agent and small hooks.                     |
+| `tests/hooks/`            | Tests of the hooks and the commit message check.                                |
+| `CLAUDE.md`               | Only points here; edit `AGENTS.md`.                                             |
 
 `player-pipe` is the reference `Sink`: it shows the event loop, the identity file and the reconnect
 policy without device code. `server-demo` is the reference host: it shows the approval gate, the
@@ -51,13 +52,10 @@ cargo check -p syncspin-client \
 cargo check -p syncspin-client --no-default-features \
   --target armv7-unknown-linux-gnueabihf --locked       # and with no role feature at all
 scripts/check-roles.sh                                 # every role feature set: tests, docs, clippy
-scripts/gate.sh --commit                               # per-commit check: the steps the staged paths need
-scripts/gate.sh                                        # the CI lint, test, docs and arm steps the paths need
-scripts/gate.sh --full                                 # plus msrv, deny, package (Rust paths) and secrets
-scripts/test-factory.sh                                # factory tests with stub CLIs, no model
-scripts/factory-sync.sh --check                        # generated agent files match docs/factory
 cargo zigbuild --target armv7-unknown-linux-gnueabihf  # once a dependency needs a C toolchain
 cargo deny check                                       # licences, advisories, sources
+for t in tests/hooks/*.sh; do bash "$t" || break; done # hook tests
+pnpm exec prettier --check .                           # formatting
 scripts/coverage.sh                                    # coverage, all features, advisory
 ```
 
@@ -82,17 +80,89 @@ Wait for the checks before merging: a green run after the merge proves nothing w
 straight to `main` is the one mistake that leaves the gates decorative, which is why it is a rule
 here rather than a preference.
 
-## The code factory
+## Autonomy: level 4 (approver) at most
 
-[`docs/factory/README.md`](docs/factory/README.md) describes a process that takes a task to a
-reviewed pull request with OpenCode or Claude Code (`scripts/factory.sh`, or `/factory` in Claude
-Code). Agents that work in it, and any other agent here:
+Work at most up to the pull request. The maintainer reviews and merges.
 
-- never merge a pull request, never push to `main`, never pass `--no-verify`;
-- never weaken a test or a lint to get green;
-- run `scripts/gate.sh --commit` before every commit. The stamp it writes for the driver-only
-  pre-commit hook is a speed bump, not a gate: it catches a commit of something that was not
-  checked, and anything with a shell can write it. CI is the authority.
+- Never merge, never approve, never push to `main`, never change protection rules or settings of the repository.
+
+## Plans
+
+- Anything beyond a cheap fix gets a plan (`superpowers:writing-plans`) in `docs/superpowers/plans/` before code. A cheap
+  fix is at most about 30 changed lines in one crate, with no change to public API, protocol behaviour or crypto.
+- `docs/superpowers/` is ignored: plans and brainstorming notes are local and never committed. The issue and the pull
+  request are the public record.
+
+## Formats
+
+- Commit message and pull request title: Conventional Commits, checked by `scripts/check-commit-msg.sh`.
+- Create pull requests as draft and fill in `.github/pull_request_template.md`. Check CI until it finishes and fix
+  failures under the review loop rules. When it is green, ask the user whether the pull request may leave draft. On no,
+  it stays draft: ask what is missing, change it (review loop) and ask again once green. The maintainer merges
+  (squash); set no reviewers.
+
+## Review loop
+
+- Procedure: skill `review-loop` (`.claude/skills/review-loop/`), reviewer agent `reviewer` (`.claude/agents/`).
+- The author agent never reviews its own work. Each round uses a fresh reviewer subagent (Sonnet at most; Opus only on
+  the user's explicit wish). At most 3 rounds. Never push or open a pull request on a state that no reviewer has seen.
+
+## Proportion (no over-engineering)
+
+- Do the minimum the task or plan asks for. No extra files, abstractions, options or configuration "for later" (YAGNI).
+  YAGNI applies to features and options, not to foundations: encryption, public API, protocol behaviour, error handling
+  and input validation are done properly now, because they are expensive to fix later.
+- Real enforcement lives in branch protection, CI and human review. Local guards (settings rules, hooks) are a
+  convenience: never build or harden a script to model the shell, and never grow a guard beyond a few lines.
+- Reviewer scope: the diff against its plan only. A finding needs a concrete failure a real user or maintainer would
+  hit, with the failing input. Hypothetical attacks, "could be more robust" and style ideas are nits or dropped. Put
+  this into every reviewer prompt.
+- Triage findings as the skill `review-loop` says. For findings about encryption, key material, protocol behaviour or
+  secrets the cost cutoff never applies: fix them or ask the user.
+- Say so when a requested change adds more complexity than it removes.
+
+## Quality gates
+
+- Test-driven development for code changes: write the test first and see it fail for the right reason (red), then
+  write the minimum code that passes (green), then refactor. A bug fix starts with a failing test. In `crates/` follow
+  the skill `superpowers:test-driven-development`; docs-only and harness-only changes do not need it.
+- Before fixing a bug, a failing test or a red pipeline, find the cause with the skill
+  `superpowers:systematic-debugging`.
+- Run the quick checks of what you changed before every commit; CI runs the full set. Never claim red, green or a
+  passed check without running it. Follow the skill `superpowers:verification-before-completion` before such a claim,
+  before a commit and before a pull request leaves draft (every kind of change).
+
+## Asking the user
+
+- Use the question dialog (AskUserQuestion) with options, explanations and a recommendation for every question to the
+  user, including how to go on after a denied action; plain text only for a question the dialog cannot hold. Ask about
+  architecture, scope and anything touching public API, protocol behaviour or crypto; decide everything else within the
+  plan yourself, including naming and file or module layout.
+- Before creating a new skill, agent, hook, review procedure, CI job or tool setup (a new file or a new entry in an
+  existing file; changes to existing ones are exempt), ask once in the question dialog whether to research best
+  practices online first. Yes: research (official docs, web search), report the sources and what conflicts with the
+  plan, then write. No: write.
+
+## Local development and tools
+
+- Set up once per clone: `pnpm install --frozen-lockfile`, then `pnpm exec lefthook install`.
+- Missing tool: if a needed tool is missing (also when a command fails with "not found"), tell the user, offer the
+  installation and install only after agreement. No silent installs, no `sudo` without asking, no pipe-to-shell
+  installers.
+- Context hygiene: keep this file under about 200 lines and link to skills and docs for details. Personal notes go to
+  the ignored `CLAUDE.local.md`. Project knowledge and open work go to the repository or to GitHub issues, local agent
+  memory is for personal preferences only.
+- Skills and plugins: keep the set small. `superpowers` is the base. Add further plugins only through a reviewed pull
+  request, because every installed skill costs context.
+- Process diagrams: `docs/processes.md`; keep them current.
+
+## Security
+
+- Never use, print, store or commit real credentials, tokens or keys. Use placeholders in examples and tests.
+- A failing secret scan is a stop sign: never bypass it, also not with `[ci skip]` or `--no-verify`.
+- Hanging pipeline (pending, no runner, infrastructure error): stop and ask the user. Never disable a required check or
+  any other protection to get past it.
+- Push only as `git push [-u] <remote> <branch>`; never force.
 
 ## Hard rules
 

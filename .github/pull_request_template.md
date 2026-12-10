@@ -1,6 +1,29 @@
-## What this changes
+<!-- Open pull requests as draft; AGENTS.md describes when they become ready. -->
+<!-- Title: a Conventional Commit; the squash merge puts it on `main`. -->
 
-<!-- One or two sentences. What is different after this merges, and why. -->
+## Summary
+
+What changes (before and after) and why, in a few sentences.
+
+## Template fields
+
+- Issue: Closes #<number> | none
+- Plan: <one line on what the plan covered, or "cheap fix" with a reason>
+- Created by agent: <yes or no>
+
+## Review loop
+
+- Round 1 (<model>): <findings by severity, what was fixed or dropped; or "none, human-authored">
+- Round N (<model>, fresh): <same, only if another round was needed; at most 3>
+- Follow-up issues: <links, or "none">
+
+## Evidence
+
+Which tests were run and their result.
+
+## Notes for the reviewer
+
+What the reviewer should check in particular, and decisions that need a human, or "none".
 
 ## Checklist
 
@@ -8,7 +31,7 @@
 - [ ] `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` are clean.
 - [ ] `cargo doc --workspace --no-deps --locked` is clean with `RUSTDOCFLAGS="-D warnings"`.
 - [ ] `cargo deny check` passes.
-- [ ] `npx --yes prettier@3.9.10 --check .` is clean (a local hook, not a CI gate).
+- [ ] `pnpm exec prettier --check .` is clean (a local hook, not a CI gate).
 - [ ] No key material, PSK, pairing record or Noise handshake hash appears in code, fixtures, output or commits.
 - [ ] A spec deviation has an entry in `docs/spec-deviations.md` and a test.
 - [ ] Commits follow Conventional Commits.

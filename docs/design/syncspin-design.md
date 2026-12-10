@@ -233,7 +233,7 @@ MCF and the spec's generator/`sid` layout. If not, the CPace wrapper is built ar
 ```
 syncspin/
   .github/workflows/{ci.yml,release.yml}
-  .pre-commit-config.yaml          # fmt, clippy, prettier (md), shellcheck
+  lefthook.yml                     # fmt, clippy, prettier, shellcheck, gitleaks
   AGENTS.md  CONTRIBUTING.md  SECURITY.md  CODE_OF_CONDUCT.md
   README.md  CHANGELOG.md  LICENSE-MIT  LICENSE-APACHE
   rust-toolchain.toml  deny.toml  cliff.toml  renovate.json5  .gitignore

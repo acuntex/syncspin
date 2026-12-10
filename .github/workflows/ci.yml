@@ -47,6 +47,15 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # The squash merge puts the pull request title on `main`. It reaches the script through the
+      # environment only, never through the script text.
+      - name: pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$TITLE" >"$RUNNER_TEMP/title"
+          scripts/check-commit-msg.sh "$RUNNER_TEMP/title"
       - name: cargo fmt
         run: cargo fmt --all -- --check
       - name: cargo clippy

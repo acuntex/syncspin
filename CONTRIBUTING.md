@@ -36,7 +36,7 @@ cargo test --workspace --features pairing-code,storage-file --locked
 cargo test -p syncspin-core -p syncspin-client --locked
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo fmt --all -- --check
-npx --yes prettier@3.9.10 --check .
+pnpm exec prettier --check .
 ```
 
 Feature unification decides what those three runs cover. `syncspin-client` has no default
@@ -56,9 +56,14 @@ RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked
 ```
 
 The ARMv7 compile guard and the manual run against a real server are described in
-[`docs/testing.md`](docs/testing.md). The local hooks — gitleaks, `cargo fmt`, clippy and prettier —
-are configured in [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install them with
-`pre-commit install`.
+[`docs/testing.md`](docs/testing.md). The local Git hooks — gitleaks, `cargo fmt`, clippy, shellcheck, prettier, editorconfig and the
+commit message check — are configured in [`lefthook.yml`](lefthook.yml). They need Node, `pnpm`,
+`gitleaks` and `shellcheck`; set them up once per clone:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec lefthook install
+```
 
 ## The gates
 

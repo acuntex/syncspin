@@ -63,14 +63,7 @@
       // automerge rule would otherwise match them), and with its own group so
       // approval does not block the weekly cargo PR.
       matchManagers: ["cargo"],
-      matchPackageNames: [
-        "snow",
-        "x25519-dalek",
-        "sha2",
-        "hmac",
-        "tokio",
-        "tokio-tungstenite",
-      ],
+      matchPackageNames: ["snow", "x25519-dalek", "sha2", "hmac", "tokio", "tokio-tungstenite"],
       groupName: "cargo crypto and runtime (manual review)",
       automerge: false,
       dependencyDashboardApproval: true,
