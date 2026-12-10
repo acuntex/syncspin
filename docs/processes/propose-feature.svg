@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="800" height="900" role="img">
+<title>/propose-feature</title>
+<desc>Flowchart of the skill propose-feature: duplicate and cheap-fix checks, the issue and the optional implementation.</desc>
+<style>
+.bg{fill:#ffffff}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;dominant-baseline:central}
+.th{font-size:14px;font-weight:600}
+.ts{font-size:12px}
+.lb{font-size:11.5px;fill:#444441}
+.st{text-anchor:start}
+.en{text-anchor:end}
+.arr{stroke:#5f5e5a;stroke-width:1.2;fill:none}
+.gray rect{fill:#f1efe8;stroke:#5f5e5a}.gray text{fill:#2c2c2a}
+.purple rect{fill:#eeedfe;stroke:#534ab7}.purple text{fill:#3c3489}
+.amber polygon{fill:#faeeda;stroke:#854f0b}.amber text{fill:#633806}
+.teal rect{fill:#e1f5ee;stroke:#0f6e56}.teal text{fill:#085041}
+.coral rect{fill:#faece7;stroke:#993c1d}.coral text{fill:#712b13}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#5f5e5a"/></marker></defs>
+<rect class="bg" width="800" height="900" rx="12"/>
+
+<g class="gray"><rect x="290" y="24" width="220" height="34" rx="17"/><text class="th" x="400" y="41">/propose-feature [issue]</text></g>
+<line class="arr" x1="400" y1="58" x2="400" y2="81" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="84" width="280" height="48" rx="8"/><text class="th" x="400" y="100">Ask for the idea, or read the issue</text><text class="ts" x="400" y="117">vague idea: brainstorming</text></g>
+<line class="arr" x1="400" y1="132" x2="400" y2="157" marker-end="url(#a)"/>
+<g class="amber"><polygon points="280,194 400,160 520,194 400,228"/><text class="th" x="400" y="194">Duplicate?</text></g>
+<line class="arr" x1="520" y1="194" x2="577" y2="194" marker-end="url(#a)"/>
+<text class="lb" x="548" y="183">yes</text>
+<g class="coral"><rect x="580" y="170" width="180" height="48" rx="8"/><text class="th" x="670" y="186">Ask the user</text><text class="ts" x="670" y="203">how to go on</text></g>
+<line class="arr" x1="400" y1="228" x2="400" y2="253" marker-end="url(#a)"/>
+<text class="lb st" x="408" y="242">no</text>
+<g class="purple"><rect x="260" y="256" width="280" height="48" rx="8"/><text class="th" x="400" y="272">Cheap-fix check, then size</text><text class="ts" x="400" y="289">split into small tasks, pick one</text></g>
+<line class="arr" x1="400" y1="304" x2="400" y2="329" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="332" width="280" height="36" rx="8"/><text class="th" x="400" y="350">Goal, non-goals, acceptance criteria</text></g>
+<line class="arr" x1="400" y1="368" x2="400" y2="393" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="396" width="280" height="48" rx="8"/><text class="th" x="400" y="412">Issue text, review loop</text><text class="ts" x="400" y="429">new idea: gh issue create after the user's yes</text></g>
+<line class="arr" x1="400" y1="444" x2="400" y2="469" marker-end="url(#a)"/>
+<g class="amber"><polygon points="280,506 400,472 520,506 400,540"/><text class="th" x="400" y="506">Implement now?</text></g>
+<line class="arr" x1="520" y1="506" x2="577" y2="506" marker-end="url(#a)"/>
+<text class="lb" x="548" y="495">no</text>
+<g class="teal"><rect x="580" y="488" width="180" height="36" rx="8"/><text class="th" x="670" y="506">End: issue only</text></g>
+<line class="arr" x1="400" y1="540" x2="400" y2="565" marker-end="url(#a)"/>
+<text class="lb st" x="408" y="554">yes</text>
+<g class="purple"><rect x="260" y="568" width="280" height="48" rx="8"/><text class="th" x="400" y="584">Branch and plan</text><text class="ts" x="400" y="601">cheap fix: no plan</text></g>
+<line class="arr" x1="400" y1="616" x2="400" y2="641" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="644" width="280" height="48" rx="8"/><text class="th" x="400" y="660">Implement, review loop</text><text class="ts" x="400" y="677">verify, TDD (code), debug (bug)</text></g>
+<line class="arr" x1="400" y1="692" x2="400" y2="717" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="720" width="280" height="48" rx="8"/><text class="th" x="400" y="736">Pull request flow (see lifecycle)</text><text class="ts" x="400" y="753">verification before leaving draft</text></g>
+<line class="arr" x1="400" y1="768" x2="400" y2="793" marker-end="url(#a)"/>
+<g class="purple"><rect x="260" y="796" width="280" height="36" rx="8"/><text class="th" x="400" y="814">After the merge: clean up</text></g>
+<line class="arr" x1="400" y1="832" x2="400" y2="855" marker-end="url(#a)"/>
+<g class="teal"><rect x="355" y="858" width="90" height="30" rx="15"/><text class="th" x="400" y="873">End</text></g>
+</svg>
