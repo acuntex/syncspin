@@ -1,0 +1,24 @@
+# The squash merge puts the pull request title on `main`. A workflow of its own, so that a title edit
+# is checked without restarting the whole of CI.
+name: pr title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: pr title
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The title reaches the script through the environment only, never through the script text.
+      - name: check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$TITLE" >"$RUNNER_TEMP/title"
+          scripts/check-commit-msg.sh "$RUNNER_TEMP/title"

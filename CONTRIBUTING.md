@@ -57,7 +57,7 @@ RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked
 
 The ARMv7 compile guard and the manual run against a real server are described in
 [`docs/testing.md`](docs/testing.md). The local Git hooks — gitleaks, `cargo fmt`, clippy, shellcheck, prettier, editorconfig and the
-commit message check — are configured in [`lefthook.yml`](lefthook.yml). They need Node, `pnpm`,
+commit message check — are configured in [`lefthook.yml`](lefthook.yml). They need Node 24, `pnpm`,
 `gitleaks` and `shellcheck`; set them up once per clone:
 
 ```sh
@@ -70,15 +70,15 @@ pnpm exec lefthook install
 `main` is protected. A pull request merges only when all eleven checks are green: the seven below
 and the four `mutants` shards (`mutants (0)` to `mutants (3)`).
 
-| Check     | What it proves                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lint`    | `cargo fmt --check`, clippy without warnings, and the example manifests naming the workspace version.                                                         |
-| `test`    | The hermetic suite on x86_64: the workspace, the pairing features, and the library crates with their own defaults.                                            |
-| `msrv`    | The suite still builds and passes on 1.89.                                                                                                                    |
-| `arm`     | The crates still compile for ARMv7. The glibc 2.24 baseline itself needs the `zigbuild` run in [`docs/testing.md`](docs/testing.md); CI does not link it yet. |
-| `deny`    | Licences, advisories and sources of every dependency.                                                                                                         |
-| `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                              |
-| `secrets` | No credential in the history, scanned with gitleaks.                                                                                                          |
+| Check     | What it proves                                                                                                                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lint`    | `cargo fmt --check`, clippy without warnings, the example manifests naming the workspace version, shellcheck and the hook tests. A separate `pr title` check wants a Conventional Commit title. |
+| `test`    | The hermetic suite on x86_64: the workspace, the pairing features, and the library crates with their own defaults.                                                                              |
+| `msrv`    | The suite still builds and passes on 1.89.                                                                                                                                                      |
+| `arm`     | The crates still compile for ARMv7. The glibc 2.24 baseline itself needs the `zigbuild` run in [`docs/testing.md`](docs/testing.md); CI does not link it yet.                                   |
+| `deny`    | Licences, advisories and sources of every dependency.                                                                                                                                           |
+| `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                                                                |
+| `secrets` | No credential in the history, scanned with gitleaks.                                                                                                                                            |
 
 Two more jobs report without blocking: `coverage` (line coverage with every feature, floor 91.0) and
 `package` (`cargo package -p syncspin-core`). The floor follows the workspace: core and the client

@@ -3,7 +3,8 @@
 # titles, which the squash merge puts on `main`.
 # Usage: check-commit-msg.sh <message-file>. Exit 0 = accepted, 1 = rejected.
 
-types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+# The last four are changelog sections of `cliff.toml`.
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|security|deprecate|change|remove'
 
 # First line that is not a Git comment line.
 first=$(grep -v '^#' "$1" | head -n 1)

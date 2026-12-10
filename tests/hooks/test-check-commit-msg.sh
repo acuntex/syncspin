@@ -36,7 +36,7 @@ accept "style: format files
 
 Body lines are not checked."
 
-for type in feat fix docs style refactor perf test build ci chore revert; do
+for type in feat fix docs style refactor perf test build ci chore revert security deprecate change remove; do
   accept "$type(client): text"
 done
 

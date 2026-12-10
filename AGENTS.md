@@ -54,7 +54,7 @@ cargo check -p syncspin-client --no-default-features \
 scripts/check-roles.sh                                 # every role feature set: tests, docs, clippy
 cargo zigbuild --target armv7-unknown-linux-gnueabihf  # once a dependency needs a C toolchain
 cargo deny check                                       # licences, advisories, sources
-for t in tests/hooks/*.sh; do bash "$t" || break; done # hook tests
+(for t in tests/hooks/*.sh; do bash "$t" || exit 1; done) # hook tests
 pnpm exec prettier --check .                           # formatting
 scripts/coverage.sh                                    # coverage, all features, advisory
 ```
