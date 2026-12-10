@@ -19,7 +19,8 @@ use syncspin_client::{
 };
 use syncspin_core::messages::{
     ClientPairAuth, ClientPairConfirm, ClientPairFinalize, ClientPairInit, ClientPairPending,
-    DynamicPairingCodeMethod, PairAbort, PairingActivation, StaticPairingCodeMethod,
+    DynamicPairingCodeMethod, PairAbort, PairingActivation, PairingPskMethod,
+    StaticPairingCodeMethod,
 };
 use syncspin_core::noise::psk_id_for;
 use syncspin_server::{
@@ -663,6 +664,7 @@ async fn revoking_an_approval_takes_the_roles_and_the_audio_away() -> Result<()>
     );
 
     server.revoke_approval(&client_id).await?;
+    expect_player_stream_end(&mut client).await?;
     let activate = client
         .read_activate(|activities| activities.is_empty())
         .await?;
@@ -1576,7 +1578,6 @@ fn answer_auth(
 ///
 /// It also checks the announcement: a server that promotes the connection to a key it does not
 /// hold, or under the wrong category, would leave the client unable to continue.
-#[cfg(feature = "pairing-code")]
 async fn accept_rehandshake(
     client: &mut FakeClient,
     server_public: [u8; 32],
@@ -2604,6 +2605,296 @@ async fn unpair_removes_the_record_of_a_client_without_a_live_connection() -> Re
         store.record_for(&client_id).is_none(),
         "unpairing a client that is offline still removes its record"
     );
+    server.shutdown().await?;
+    Ok(())
+}
+
+/// Connects and approves a client that offers `hello`, and waits until it plays a stream.
+///
+/// The zero report lead and the start's send report leave a following write ungated.
+async fn start_playing(
+    server: &ServerHandle,
+    client: &mut FakeClient,
+    hello: Incoming,
+) -> Result<syncspin_server::StreamWriter> {
+    client.handshake(Suite::ChaChaPoly).await?;
+    client.activate_with(hello).await?;
+    server.approve(&client.identity.public_base64()).await?;
+    client.read_activate(|_| true).await?;
+    let writer = server.open_stream(TrackInfo::default());
+    client
+        .send_json(&player_state_with_timing(true, 100, false, 0, 0))
+        .await?;
+    client.read_stream_start().await?;
+    client.barrier(1).await?;
+    Ok(writer)
+}
+
+/// Asserts that the next lifecycle message is the `stream/end` of the player.
+///
+/// A `server/activate` or a `noise/handshake` that comes first fails the assertion, which is what
+/// pins the order.
+async fn expect_player_stream_end(client: &mut FakeClient) -> Result<()> {
+    let first = client
+        .read_until(|message| {
+            matches!(
+                message,
+                Incoming::StreamEnd(_) | Incoming::ServerActivate(_) | Incoming::NoiseHandshake(_)
+            )
+            .then_some(message)
+        })
+        .await?;
+    match first {
+        Incoming::StreamEnd(end) => {
+            assert_eq!(end.roles, Some(vec!["player".to_owned()]));
+            Ok(())
+        }
+        other => bail!("expected stream/end first, got {other:?}"),
+    }
+}
+
+/// A `client/hello` that offers the Pairing PSK method.
+fn hello_with_token_pairing() -> Incoming {
+    let mut message = client_hello();
+    let Incoming::ClientHello(hello) = &mut message else {
+        unreachable!("client_hello builds a hello");
+    };
+    hello.supported_pair_methods.pairing_psk = Some(PairingPskMethod::default());
+    message
+}
+
+/// Answers the pairing activation of a token flow and follows the connection to `long_term_psk`.
+async fn finish_token_pairing(
+    client: &mut FakeClient,
+    server_public: [u8; 32],
+    long_term_psk: [u8; 32],
+) -> Result<()> {
+    client
+        .send_json(&Incoming::ClientPairInit(ClientPairInit {
+            pairing_index: 1,
+            commit_b: None,
+        }))
+        .await?;
+    client
+        .send_json(&Incoming::ClientPairFinalize(ClientPairFinalize {
+            long_term_psk: Some(URL_SAFE_NO_PAD.encode(long_term_psk)),
+            wrapped_psk: None,
+        }))
+        .await?;
+    client
+        .read_until(|message| matches!(message, Incoming::ServerPairFinalize(_)).then_some(()))
+        .await?;
+    accept_rehandshake(client, server_public, long_term_psk, "lt").await
+}
+
+#[tokio::test]
+async fn a_token_pairing_while_playing_keeps_playback() -> Result<()> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let mut writer = start_playing(&server, &mut client, hello_with_token_pairing()).await?;
+
+    let pairing_psk = [0x42; 32];
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &pairing_psk);
+    let client_side = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert_eq!(activate.activities, ["playback", "pairing"]);
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert_eq!(activate.activities, ["playback"]);
+        Result::<()>::Ok(())
+    };
+    tokio::try_join!(server.pair(&token), client_side)?;
+
+    // The stream never ended, so its audio goes on without a new `stream/start`.
+    assert_eq!(writer.write(&[7u8; 480 * 4]), WriteOutcome::Written);
+    loop {
+        match client.next_received().await? {
+            Received::Audio(_, audio) if audio == [7u8; 480 * 4] => break,
+            Received::Audio(..) => continue,
+            Received::Json(message) => assert!(
+                !matches!(*message, Incoming::StreamStart(_) | Incoming::StreamEnd(_)),
+                "got: {message:?}"
+            ),
+        }
+    }
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn re_pairing_a_playing_client_ends_the_stream_first() -> Result<()> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let _writer = start_playing(&server, &mut client, hello_with_token_pairing()).await?;
+
+    let pairing_psk = [0x42; 32];
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &pairing_psk);
+    let first_pairing = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        client.read_activate(|_| true).await
+    };
+    tokio::try_join!(server.pair(&token), first_pairing)?;
+
+    let second_pairing = async {
+        expect_player_stream_end(&mut client).await?;
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert_eq!(activate.activities, ["pairing"]);
+        assert_eq!(activate.active_roles, Some(Vec::new()));
+        finish_token_pairing(&mut client, server_public, [0x32; 32]).await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert!(
+            activate
+                .active_roles
+                .unwrap_or_default()
+                .contains(&"player@v1".to_owned())
+        );
+        // The group still plays, so the returning player gets `playback` and a stream again.
+        client.send_json(&player_state(true, 100, false)).await?;
+        client
+            .read_activate(|activities| activities == ["playback"])
+            .await?;
+        client.read_stream_start().await?;
+        Result::<()>::Ok(())
+    };
+    tokio::try_join!(server.pair(&token), second_pairing)?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn a_timed_out_attempt_keeps_playback() -> Result<()> {
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        pairing_timeout: Duration::from_millis(200),
+        ..ServerConfig::new(SERVER_NAME, Identity::generate())
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let client_id = client.identity.public_base64();
+    let _writer = start_playing(
+        &server,
+        &mut client,
+        hello_with_pairing(PairingMethod::StaticCode, None),
+    )
+    .await?;
+
+    server
+        .start_pairing(&client_id, PairingMethod::StaticCode, None)
+        .await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert_eq!(activate.activities, ["playback", "pairing"]);
+    let activate = client.read_activate(|_| true).await?;
+    assert_eq!(activate.activities, ["playback"]);
+    assert!(activate.pairing.is_none());
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_re_pairing_leaves_the_client_to_a_new_approval() -> Result<()> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let client_id = client.identity.public_base64();
+    let _writer = start_playing(&server, &mut client, hello_with_token_pairing()).await?;
+
+    let pairing_psk = [0x42; 32];
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &pairing_psk);
+    let first_pairing = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        client.read_activate(|_| true).await
+    };
+    tokio::try_join!(server.pair(&token), first_pairing)?;
+
+    let second_pairing = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        client.read_activate(|_| true).await?;
+        // An approval now would send an activation that cancels the attempt on the client.
+        assert!(server.approve(&client_id).await.is_err());
+        client
+            .send_json(&Incoming::PairAbort(PairAbort {
+                reason: "user_cancelled".to_owned(),
+            }))
+            .await?;
+        Result::<()>::Ok(())
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), second_pairing);
+    followed?;
+    assert!(paired.is_err(), "the aborted pairing fails");
+
+    server.approve(&client_id).await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(
+        activate
+            .active_roles
+            .unwrap_or_default()
+            .contains(&"player@v1".to_owned())
+    );
+    client.send_json(&player_state(true, 100, false)).await?;
+    client
+        .read_activate(|activities| activities == ["playback"])
+        .await?;
+    client.read_stream_start().await?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_pause_after_a_missed_jump_still_ends_the_stream_first() -> Result<()> {
+    let store = std::sync::Arc::new(MemoryStore::default());
+    let (server, port, _events) = start_with_config(config(store)?).await?;
+    let mut client = FakeClient::connect(port).await?;
+    let _writer = start_playing(&server, &mut client, client_hello()).await?;
+
+    // The jump clears the buffers of an unavailable player and announces nothing new to it, so
+    // the group no longer counts the stream the client still has open.
+    client.send_json(&player_state(false, 100, false)).await?;
+    client.barrier(2).await?;
+    let _next = server.open_stream(TrackInfo::default());
+    client
+        .read_until(|message| matches!(message, Incoming::StreamClear(_)).then_some(()))
+        .await?;
+    server.pause();
+
+    expect_player_stream_end(&mut client).await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(activate.activities.is_empty());
+
+    client.goodbye("shutdown").await?;
     server.shutdown().await?;
     Ok(())
 }

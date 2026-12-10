@@ -364,14 +364,15 @@ reports `available: true` again rejoins the running stream on its existing annou
 stream was never ended. A track jump forgets every announcement: the clear reaches an announced
 unavailable member so it discards its buffers, but the new stream's `stream/start` does not, so a
 member that returns after one gets that start rather than a second start for the old track. A
-member that stays unavailable across a later pause keeps the cleared stream open and misses that
-pause's `stream/end`, because the group ends only the streams it has announced; the next `play`
-announces a new stream to it, or, if it stays unavailable through that too, it is announced when it
-returns.
+member that stays unavailable across a later pause gets no `stream/end` from the group, which ends
+only the streams it has announced; the session sends it for the cleared stream the client still has
+open, ahead of the `server/activate` that drops `playback`. The next `play` announces a new stream
+to it, or, if it stays unavailable through that too, it is announced when it returns.
 `a_member_that_reports_itself_unavailable_receives_no_audio` pins the withheld audio,
 `a_returning_member_keeps_its_larger_old_start_at_and_gets_no_second_start` pins the returning
 member, `an_unavailable_member_misses_a_jumps_start_and_the_next_pause_end` pins the missed jump
-start and pause end, and `group_state_applies_to_every_member_and_a_report_is_not_a_command` pins
+start and that the group queues no pause end,
+`a_pause_after_a_missed_jump_still_ends_the_stream_first` pins the `stream/end` on the wire, and `group_state_applies_to_every_member_and_a_report_is_not_a_command` pins
 that a report never becomes a command.
 
 **Why:** a solo group and the `switch` command cycle need several groups per server, which this

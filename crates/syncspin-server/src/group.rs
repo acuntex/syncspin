@@ -53,14 +53,14 @@ pub(crate) const CONTROLLER_ROLE: &str = "controller@v1";
 pub(crate) const METADATA_ROLE: &str = "metadata@v1";
 
 /// Role name the stream messages carry in their `roles` array.
-const PLAYER_STREAM: &str = "player";
+pub(crate) const PLAYER_STREAM: &str = "player";
 
 /// The `server/activate` activity that says the group of this connection is playing.
 ///
 /// The specification forbids a `stream/start` that carries the `player` object on a connection
 /// without it, whatever roles are active, so the group declares it on every member while it plays
 /// and drops it once playback stops.
-const PLAYBACK_ACTIVITY: &str = "playback";
+pub(crate) const PLAYBACK_ACTIVITY: &str = "playback";
 
 /// How long a restart waits for the ready members' trigger reports before it starts anyway.
 ///

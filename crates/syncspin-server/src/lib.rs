@@ -670,8 +670,9 @@ impl ServerHandle {
     ///
     /// # Errors
     /// Returns an error for a client whose record exists but did not seal its live connection, for
-    /// a store that cannot be read, and when the connection ended before the session confirmed the
-    /// activation. A failed call remembers nothing; a later attempt with no live connection takes
+    /// a store that cannot be read, while a pairing attempt runs on a connection not yet approved,
+    /// and when the connection ended before the session confirmed the activation. A failed call
+    /// remembers nothing; a later attempt with no live connection takes
     /// the direct path and remembers the approval at once.
     pub async fn approve(&self, client_id: &str) -> Result<()> {
         let Some(sender) = self.registry.sender_for(client_id) else {
@@ -720,6 +721,11 @@ impl ServerHandle {
     /// pairing PSK, admits the Pairing PSK flow, stores the long-term PSK the client delivers and
     /// re-handshakes the connection to it. The client persists its own record on
     /// `server/pair-finalize`, which arrives before the second handshake.
+    ///
+    /// A stream of an approved, unpaired client keeps playing through the flow. Pairing a client
+    /// that is already paired makes its session unpaired for the duration: its stream ends and it
+    /// has no roles until the pairing completes. If that pairing fails, the roles come back with a
+    /// reconnect, or with [`ServerHandle::approve`] where the client admits unpaired access.
     ///
     /// # Errors
     /// Returns an error for a token that does not decode, for a token that is not version 0 (a
