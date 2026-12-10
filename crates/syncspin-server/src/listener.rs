@@ -1209,6 +1209,11 @@ impl Session<'_> {
     /// flag is cleared and the approval activates the roles - the recovery path for a live session
     /// whose record the host removed.
     async fn approve(&mut self, noise: &mut TransportState) -> Result<()> {
+        // The activation would carry no `pairing`, which cancels the attempt on the client while
+        // the server goes on with it.
+        if self.attempt.is_some() && (!self.approved || self.credential_mismatch) {
+            bail!("a pairing attempt is in progress; approve the client after it ends");
+        }
         if self.credential_mismatch {
             if pairing::record_for(self.config.storage.as_deref(), &self.client_id)?.is_some() {
                 bail!(
@@ -1261,15 +1266,12 @@ impl Session<'_> {
         // Swapping a paired connection makes the session unpaired, and no operator approved this
         // client for that: its roles end, with the stream, before the re-handshake starts.
         let unpairs = swap && self.paired;
+        let had_roles = self.member.is_some();
         if unpairs {
             self.paired = false;
             self.approved = false;
-            if self.member.is_some() {
+            if had_roles {
                 self.drop_roles(noise).await?;
-                let _ = self.events.send(Event::ClientActivated {
-                    client_id: self.client_id.clone(),
-                    roles: Vec::new(),
-                });
             }
         }
         if swap {
@@ -1289,6 +1291,12 @@ impl Session<'_> {
             unpairs.then(Vec::new),
         )
         .await?;
+        if unpairs && had_roles {
+            let _ = self.events.send(Event::ClientActivated {
+                client_id: self.client_id.clone(),
+                roles: Vec::new(),
+            });
+        }
         let attempt = Attempt::token(self.pairing_index, self.config.pairing_timeout);
         self.pairing_index = attempt.index();
         self.attempt = Some(attempt);

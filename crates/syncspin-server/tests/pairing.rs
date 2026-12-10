@@ -2814,3 +2814,61 @@ async fn a_timed_out_attempt_keeps_playback() -> Result<()> {
     server.shutdown().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_failed_re_pairing_leaves_the_client_to_a_new_approval() -> Result<()> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let client_id = client.identity.public_base64();
+    let _writer = start_playing(&server, &mut client, hello_with_token_pairing()).await?;
+
+    let pairing_psk = [0x42; 32];
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &pairing_psk);
+    let first_pairing = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        client.read_activate(|_| true).await
+    };
+    tokio::try_join!(server.pair(&token), first_pairing)?;
+
+    let second_pairing = async {
+        accept_rehandshake(&mut client, server_public, pairing_psk, "pr").await?;
+        client.read_activate(|_| true).await?;
+        // An approval now would send an activation that cancels the attempt on the client.
+        assert!(server.approve(&client_id).await.is_err());
+        client
+            .send_json(&Incoming::PairAbort(PairAbort {
+                reason: "user_cancelled".to_owned(),
+            }))
+            .await?;
+        Result::<()>::Ok(())
+    };
+    let (paired, followed) = tokio::join!(server.pair(&token), second_pairing);
+    followed?;
+    assert!(paired.is_err(), "the aborted pairing fails");
+
+    server.approve(&client_id).await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(
+        activate
+            .active_roles
+            .unwrap_or_default()
+            .contains(&"player@v1".to_owned())
+    );
+    client.send_json(&player_state(true, 100, false)).await?;
+    client
+        .read_activate(|activities| activities == ["playback"])
+        .await?;
+    client.read_stream_start().await?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}

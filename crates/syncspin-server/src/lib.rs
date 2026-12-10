@@ -670,8 +670,9 @@ impl ServerHandle {
     ///
     /// # Errors
     /// Returns an error for a client whose record exists but did not seal its live connection, for
-    /// a store that cannot be read, and when the connection ended before the session confirmed the
-    /// activation. A failed call remembers nothing; a later attempt with no live connection takes
+    /// a store that cannot be read, while a pairing attempt runs on a connection not yet approved,
+    /// and when the connection ended before the session confirmed the activation. A failed call
+    /// remembers nothing; a later attempt with no live connection takes
     /// the direct path and remembers the approval at once.
     pub async fn approve(&self, client_id: &str) -> Result<()> {
         let Some(sender) = self.registry.sender_for(client_id) else {
