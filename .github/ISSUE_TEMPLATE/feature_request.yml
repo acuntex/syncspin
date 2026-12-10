@@ -3,25 +3,38 @@ description: A capability the crates should gain
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: use-case
+    id: summary
     attributes:
-      label: What do you want to build, and who has that problem?
-      description: Start here. A feature that is described only as a solution is hard to judge.
+      label: Summary
+      description: What you want to build, who has that problem, what the crate should do and what you do today instead.
     validations:
       required: true
 
   - type: textarea
-    id: requested
+    id: acceptance
     attributes:
-      label: What should the crate do?
-      description: The behaviour, the shape of the API if you have one in mind, and what it replaces today.
+      label: Acceptance criteria
+      description: Verifiable statements, "Given ..., when ..., then ...". Write "to be refined" if you are unsure.
+      value: "- [ ] "
     validations:
-      required: true
+      required: false
 
-  - type: input
-    id: workaround
+  - type: textarea
+    id: out-of-scope
     attributes:
-      label: What do you do today instead?
-      placeholder: A downstream implementation, a workaround in the host application, nothing
+      label: Out of scope
+      description: What this issue does not cover.
+    validations:
+      required: false
+
+  - type: textarea
+    id: priority
+    attributes:
+      label: Priority
+      description: Priority is set later with labels; leave as it is.
+      value: |
+        Value: to be triaged
+        Effort: to be triaged
+        Reason: to be triaged
     validations:
       required: false
