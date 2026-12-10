@@ -1,4 +1,5 @@
-# Local Git hooks (a convenience; CI enforces the same checks). Set up once: pnpm exec lefthook install
+# Local Git hooks (a convenience). CI enforces fmt, clippy, shellcheck and the secret scan; prettier and
+# editorconfig run only here. Set up once: pnpm exec lefthook install
 output:
   - failure
 

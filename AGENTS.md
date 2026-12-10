@@ -21,6 +21,7 @@ Language: everything in the repository, issues, pull requests and commits is Eng
 | `scripts/`                | Role matrix, coverage, release and commit message checks.                       |
 | `.claude/`                | Agent settings, skills, the reviewer agent and small hooks.                     |
 | `tests/hooks/`            | Tests of the hooks and the commit message check.                                |
+| `opencode.json`           | Deny rules for OpenCode, which reads this file too.                             |
 
 **Layering rule:** `syncspin-core` never imports `syncspin-client` or `syncspin-server`, and it never knows a transport.
 A dependency pointing from core towards a crate is a bug, not a shortcut.

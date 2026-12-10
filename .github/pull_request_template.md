@@ -33,7 +33,7 @@ What the reviewer should check in particular, and decisions that need a human, o
 
 - [ ] `cargo test --workspace --locked` passes.
 - [ ] `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` are clean.
-- [ ] `cargo doc --workspace --no-deps --locked` is clean with `RUSTDOCFLAGS="-D warnings"`.
+- [ ] `cargo doc --workspace --no-deps --locked` is clean with `RUSTDOCFLAGS="-D warnings"`, also with `--all-features`.
 - [ ] `cargo deny check` passes.
 - [ ] `pnpm exec prettier --check .` is clean (a local hook, not a CI gate).
 - [ ] No key material, PSK, pairing record or Noise handshake hash appears in code, fixtures, output or commits.

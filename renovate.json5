@@ -19,6 +19,13 @@
 
   packageRules: [
     {
+      // The local dev tools. CI does not run prettier, so run `pnpm exec prettier --check .` on this
+      // pull request before merging it.
+      matchManagers: ["npm"],
+      groupName: "dev tools",
+      schedule: ["before 06:00 on monday"],
+    },
+    {
       // Raise the requirement in `Cargo.toml` with every update, not just the
       // lockfile. Consumers resolve with their own lockfile, so the requirement
       // is the only thing that moves them off an older release.

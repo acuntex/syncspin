@@ -52,10 +52,10 @@ that is fine.
    statement ("Given ..., when ..., then ...").
 4. **Issue.** Draft the issue text with the sections "Summary", "Acceptance criteria", "Out of scope" and "Priority",
    run the skill `review-loop` on it ("Issue texts"), show the final text in the question dialog and only after the
-   user's yes create the issue with `gh issue create` (the dialog confirms the text, it does not ask for content). The
-   repository is public: no names, hosts or private projects. The title is a short phrase without a type. The Priority
-   section has the lines "Value: high | medium | low", "Effort: s | m | l" and "Reason: <one line>"; fill it with "to be
-   triaged" and set no priority label; they come from the skill `triage-tasks`.
+   user's yes create the issue with `gh issue create --label enhancement` (the dialog confirms the text, it does not ask
+   for content). The repository is public: no names, hosts or private projects. The title is a short phrase without a
+   type. The Priority section has the lines "Value: high | medium | low", "Effort: s | m | l" and "Reason: <one line>";
+   fill it with "to be triaged" and set no priority label; they come from the skill `triage-tasks`.
 5. **Implement?** Ask whether to implement now. On no, stop.
 6. **Implementation.** Branch `<type>/<short-description>`, plan (`superpowers:writing-plans`, not for a cheap fix),
    show the plan and ask before the first change, implement under the rules of `AGENTS.md`, run the skill `review-loop`
