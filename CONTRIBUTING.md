@@ -82,11 +82,11 @@ and the four `mutants` shards (`mutants (0)` to `mutants (3)`).
 | `docs`    | `cargo doc` without warnings, so a broken doc link cannot merge.                                                                                                                                |
 | `secrets` | No credential in the history, scanned with gitleaks.                                                                                                                                            |
 
-Two more jobs report without blocking: `coverage` (line coverage with every feature, floor 91.0) and
-`package` (`cargo package -p syncspin-core`). The floor follows the workspace: core and the client
-sit around 96.7, and the server crate that arrived in 0.2 sits near 85, which is what moved the
-number down. Making them required would gate pull requests on numbers that move with a refactor, not
-with a defect.
+Two more jobs report without blocking: `coverage` (line coverage with every feature, floor 91.0;
+locally `scripts/coverage.sh`) and `package` (`cargo package -p syncspin-core`). The floor follows
+the workspace: core and the client sit around 96.7, and the server crate that arrived in 0.2 sits
+near 85, which is what moved the number down. Making them required would gate pull requests on
+numbers that move with a refactor, not with a defect.
 
 `mutants` runs over `syncspin-core` on every pull request, weekly and on demand, in four shards, and
 all four are required. `cargo-mutants` exits non-zero as soon as one mutant survives, so a red shard

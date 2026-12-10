@@ -58,8 +58,8 @@ stay green.
   `MIT OR Apache-2.0`. Renames break downstream consumers and the published crates.
 - **Spec deviations only shrink.** A deviation is accepted only as a small tolerance that improves stability or
   compatibility with existing systems such as Music Assistant, and a change must not add one when conforming is
-  feasible. Each one is documented with that justification in `docs/spec-deviations.md` and covered by a test. Where
-  Music Assistant and the spec disagree, the spec wins.
+  feasible. Every deviation is documented in `docs/spec-deviations.md` and covered by a test; a new entry carries that
+  justification. Where Music Assistant and the spec disagree, the spec wins.
 - **A capability claim is checked against the tree, not against memory.** When a change adds or removes a capability or
   finishes a milestone, read `README.md`, `docs/spec-deviations.md`, `docs/testing.md`, `SECURITY.md` and the doc
   comments for the sentences it just made false. Grep first for `planned`, `stub`, `publish = false`, `not implemented`

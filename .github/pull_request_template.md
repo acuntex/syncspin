@@ -38,6 +38,6 @@ What the reviewer should check in particular, and decisions that need a human, o
 - [ ] No key material, PSK, pairing record or Noise handshake hash appears in code, fixtures, output or commits.
 - [ ] A spec deviation has an entry in `docs/spec-deviations.md` and a test.
 - [ ] Commits follow Conventional Commits.
-- [ ] Tests exist and were seen failing first, then passing.
+- [ ] Code changes: tests were seen failing first, then passing (docs and harness only: not applicable).
 - [ ] The process diagrams (`docs/processes.md`) are still accurate.
-- [ ] No `[ci skip]` commits; changes to `.github/workflows/`, `deny.toml`, `lefthook.yml`, `opencode.json` and `.claude/` are scrutinised.
+- [ ] No `[ci skip]` commits; changes to `.github/workflows/`, `deny.toml`, `lefthook.yml`, `opencode.json`, `scripts/check-commit-msg.sh` and `.claude/` are scrutinised.

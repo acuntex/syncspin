@@ -39,7 +39,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-
 <g class="amber"><polygon points="240,510 380,468 520,510 380,552"/><text class="th" x="380" y="502">Did a fix change behaviour,</text><text class="th" x="380" y="519">logic, tests or meaning?</text></g>
 <line class="arr" x1="380" y1="552" x2="380" y2="592" marker-end="url(#a)"/>
 <text class="lb st" x="388" y="572">no</text>
-<g class="teal"><rect x="260" y="595" width="240" height="40" rx="8"/><text class="th" x="380" y="615">Done: user's yes, then commit</text></g>
+<g class="teal"><rect x="260" y="595" width="240" height="40" rx="8"/><text class="th" x="380" y="615">Done: user's yes, commit or push</text></g>
 
 <line class="arr" x1="520" y1="510" x2="567" y2="510" marker-end="url(#a)"/>
 <text class="lb" x="543" y="498">yes</text>
