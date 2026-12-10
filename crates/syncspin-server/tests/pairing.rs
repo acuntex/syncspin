@@ -3114,3 +3114,102 @@ async fn a_play_during_a_code_attempt_is_held() -> Result<()> {
     server.shutdown().await?;
     Ok(())
 }
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Result<()> {
+    let identity = Identity::generate();
+    let server_public = identity.public;
+    let (server, port, _events) = start_with_config(ServerConfig {
+        bind: "127.0.0.1:0".parse().expect("a literal address parses"),
+        storage: Some(std::sync::Arc::new(MemoryStore::default())),
+        ..ServerConfig::new(SERVER_NAME, identity)
+    })
+    .await?;
+    let mut client = FakeClient::connect(port).await?;
+    let client_id = client.identity.public_base64();
+    let mut hello = hello_with_token_pairing();
+    let Incoming::ClientHello(offer) = &mut hello else {
+        unreachable!("client_hello builds a hello");
+    };
+    offer.supported_pair_methods.static_pairing_code = Some(StaticPairingCodeMethod::default());
+    let _writer = start_playing(&server, &mut client, hello).await?;
+    let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &[0x42; 32]);
+    let first_pairing = async {
+        accept_rehandshake(&mut client, server_public, [0x42; 32], "pr").await?;
+        finish_token_pairing(&mut client, server_public, [0x31; 32]).await?;
+        client.read_activate(|_| true).await
+    };
+    tokio::try_join!(server.pair(&token), first_pairing)?;
+
+    let second_pairing = async {
+        expect_player_stream_end(&mut client).await?;
+        accept_rehandshake(&mut client, server_public, SENTINEL_PSK, "sn").await?;
+        let activate = client.read_activate(|_| true).await?;
+        assert_eq!(activate.activities, ["pairing"]);
+        assert_eq!(activate.active_roles, Some(Vec::new()));
+        Result::<()>::Ok(())
+    };
+    tokio::try_join!(
+        server.start_pairing(&client_id, PairingMethod::StaticCode, None),
+        second_pairing
+    )?;
+
+    let handshake_hash = *client
+        .noise
+        .as_ref()
+        .expect("the handshake finished")
+        .handshake_hash();
+    client
+        .send_json(&Incoming::ClientPairInit(ClientPairInit {
+            pairing_index: 1,
+            commit_b: None,
+        }))
+        .await?;
+    client.barrier(2).await?;
+    let psk = [0x32; 32];
+    server.submit_code(&client_id, "12345678").await?;
+    let ya = read_server_auth(&mut client).await?;
+    let round = answer_auth(b"12345678", &handshake_hash, 1, 1, &ya, psk, None)?;
+    client
+        .send_json(&Incoming::ClientPairAuth(ClientPairAuth {
+            pake_msg_2: URL_SAFE_NO_PAD.encode(round.share),
+        }))
+        .await?;
+    read_server_confirm(&mut client, &round.expected_server_tag).await?;
+    client
+        .send_json(&Incoming::ClientPairConfirm(ClientPairConfirm {
+            client_kc: URL_SAFE_NO_PAD.encode(round.client_tag),
+            wrapped_nonce_b: None,
+        }))
+        .await?;
+    client
+        .send_json(&Incoming::ClientPairFinalize(ClientPairFinalize {
+            long_term_psk: None,
+            wrapped_psk: Some(URL_SAFE_NO_PAD.encode(round.wrapped_psk)),
+        }))
+        .await?;
+    client
+        .read_pairing(|message| match message {
+            Incoming::ServerPairFinalize(_) => Some(()),
+            _ => None,
+        })
+        .await?;
+    accept_rehandshake(&mut client, server_public, psk, "lt").await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(
+        activate
+            .active_roles
+            .unwrap_or_default()
+            .contains(&"player@v1".to_owned())
+    );
+    client.send_json(&player_state(true, 100, false)).await?;
+    client
+        .read_activate(|activities| activities == ["playback"])
+        .await?;
+    client.read_stream_start().await?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
