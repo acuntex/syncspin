@@ -3086,3 +3086,31 @@ async fn a_timed_out_attempt_releases_the_held_playback() -> Result<()> {
     server.shutdown().await?;
     Ok(())
 }
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn a_play_during_a_code_attempt_is_held() -> Result<()> {
+    let store = std::sync::Arc::new(MemoryStore::default());
+    let (server, port, _events) = start_with_config(config(store)?).await?;
+    let mut client = FakeClient::connect(port).await?;
+    let client_id = client.identity.public_base64();
+    client.handshake(Suite::ChaChaPoly).await?;
+    client
+        .activate_with(hello_with_pairing(PairingMethod::StaticCode, None))
+        .await?;
+    server.approve(&client_id).await?;
+    client.read_activate(|_| true).await?;
+    client.send_json(&player_state(true, 100, false)).await?;
+    client.barrier(1).await?;
+
+    server
+        .start_pairing(&client_id, PairingMethod::StaticCode, None)
+        .await?;
+    read_pairing_activation(&mut client).await?;
+    let _writer = server.open_stream(TrackInfo::default());
+    expect_no_activation_or_start(&mut client, 2).await?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
