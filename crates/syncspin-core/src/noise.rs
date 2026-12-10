@@ -32,6 +32,12 @@
 
 use std::fmt;
 
+// The Noise cipher must wipe its key when snow drops it; this fails to compile when it would not.
+const _: () = {
+    const fn wiped_on_drop<T: zeroize::ZeroizeOnDrop>() {}
+    wiped_on_drop::<chacha20poly1305::ChaCha20Poly1305>();
+};
+
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

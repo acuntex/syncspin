@@ -125,6 +125,7 @@ dependencies = [
  "cipher",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -137,6 +138,7 @@ dependencies = [
  "chacha20",
  "cipher",
  "poly1305",
+ "zeroize",
 ]
 
 [[package]]
@@ -962,6 +964,7 @@ version = "0.5.0"
 dependencies = [
  "anyhow",
  "base64",
+ "chacha20poly1305",
  "elligator2",
  "hmac",
  "proptest",

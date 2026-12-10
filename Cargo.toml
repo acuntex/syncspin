@@ -41,6 +41,9 @@ sha2 = "0.10.9"
 # `a_failed_read_can_be_retried_with_another_psk` in `syncspin-core` before the pin moves.
 snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "default-resolver-crypto"] }
 x25519-dalek = "3.0.0"
+# Named only to switch on `zeroize`: snow builds this cipher from the key for every message, and since
+# 0.11 the crate wipes it on drop only with that feature. It must stay the version snow resolves to.
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["zeroize"] }
 tokio = "1.54.1"
 tokio-tungstenite = "0.30.0"
 futures-util = "0.3.34"

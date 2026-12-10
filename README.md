@@ -392,8 +392,9 @@ handbook.
 - **MSRV 1.89**, edition 2024.
 - On the ARMv7 / glibc 2.24 target build with
   `cargo zigbuild --target armv7-unknown-linux-gnueabihf`. `openssl` and `ring` are out: the crypto
-  stack is `snow` — which resolves both cipher suites — `x25519-dalek`, `elligator2`, `subtle` and
-  the RustCrypto primitives (`sha2`, `hmac`, `zeroize`) the pairing code flows need.
+  stack is `snow` — which resolves both cipher suites — `x25519-dalek`, `elligator2`, `subtle`, the
+  RustCrypto primitives (`sha2`, `hmac`, `zeroize`) and `chacha20poly1305`, named directly so that
+  its keys are wiped on drop.
 
 ## Licence
 
