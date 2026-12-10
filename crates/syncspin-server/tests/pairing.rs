@@ -3115,9 +3115,16 @@ async fn a_play_during_a_code_attempt_is_held() -> Result<()> {
     Ok(())
 }
 
+/// A paired, playing client that offers the static code, moved back to the Sentinel key by
+/// `start_pairing`.
 #[cfg(feature = "pairing-code")]
-#[tokio::test]
-async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Result<()> {
+async fn code_attempt_on_a_paired_client() -> Result<(
+    ServerHandle,
+    [u8; 32],
+    FakeClient,
+    String,
+    syncspin_server::StreamWriter,
+)> {
     let identity = Identity::generate();
     let server_public = identity.public;
     let (server, port, _events) = start_with_config(ServerConfig {
@@ -3133,7 +3140,7 @@ async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Resul
         unreachable!("client_hello builds a hello");
     };
     offer.supported_pair_methods.static_pairing_code = Some(StaticPairingCodeMethod::default());
-    let _writer = start_playing(&server, &mut client, hello).await?;
+    let writer = start_playing(&server, &mut client, hello).await?;
     let token = syncspin_core::pairing::token::encode_v0(&client.identity.public, &[0x42; 32]);
     let first_pairing = async {
         accept_rehandshake(&mut client, server_public, [0x42; 32], "pr").await?;
@@ -3154,6 +3161,15 @@ async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Resul
         server.start_pairing(&client_id, PairingMethod::StaticCode, None),
         second_pairing
     )?;
+
+    Ok((server, server_public, client, client_id, writer))
+}
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Result<()> {
+    let (server, server_public, mut client, client_id, _writer) =
+        code_attempt_on_a_paired_client().await?;
 
     let handshake_hash = *client
         .noise
@@ -3208,6 +3224,32 @@ async fn a_code_pairing_of_a_playing_paired_client_rehandshakes_first() -> Resul
         .read_activate(|activities| activities == ["playback"])
         .await?;
     client.read_stream_start().await?;
+
+    client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn an_aborted_code_pairing_of_a_paired_client_leaves_it_without_roles() -> Result<()> {
+    let (server, _, mut client, client_id, _writer) = code_attempt_on_a_paired_client().await?;
+
+    client
+        .send_json(&Incoming::PairAbort(PairAbort {
+            reason: "user_cancelled".to_owned(),
+        }))
+        .await?;
+    expect_no_activation_or_start(&mut client, 2).await?;
+
+    server.approve(&client_id).await?;
+    let activate = client.read_activate(|_| true).await?;
+    assert!(
+        activate
+            .active_roles
+            .unwrap_or_default()
+            .contains(&"player@v1".to_owned())
+    );
 
     client.goodbye("shutdown").await?;
     server.shutdown().await?;
