@@ -229,7 +229,7 @@ run taught that the checklist below did not know:
 Music Assistant 2.11.0 development build (`2.11.0.dev2026111303`), with the identity the server
 already knew. Held: the encrypted connection, playback without audible gaps (judged by ear), track
 metadata across a track change, pause, resume, seek and next track, and a volume command: a request
-from 15 to 100 was applied as 40 by the client's volume policy, and further steps reached 100. After
+from 15 to 100 was applied as 40 by a volume policy with `threshold_floor` set, and further steps reached 100. After
 a server restart during playback the client retried, reconnected and played again on request. Not
 run: two clients in sync, pairing, and the keepalive check.
 
@@ -564,8 +564,7 @@ nothing answers.
 
 ## Manual Music Assistant check for metadata, artwork and color (partly performed)
 
-The scheduled metadata delivery, `Event::TrackCleared`, the artwork transfer and the color delivery
-are covered by the fake-server suites only. The role files were read from the specification at the
+The scheduled metadata delivery and `Event::TrackCleared` are covered by the fake-server suites only. The role files were read from the specification at the
 commit named in `docs/spec-deviations.md`, and the behaviour of Music Assistant's artwork and color
 senders (which legacy forms it may still use) is unverified.
 
