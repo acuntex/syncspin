@@ -777,6 +777,8 @@ impl ServerHandle {
     /// [`Event::PairingRequested`], [`Event::Paired`] or [`Event::PairingFailed`]; this call only
     /// reports whether the activation itself left.
     ///
+    /// A client that did not have `playback` when the attempt began gets no stream until it ends.
+    ///
     /// # Errors
     /// Returns an error for a client without a live connection or approval, for a method the
     /// client did not offer, for a dynamic attempt without an emission format or a static one
