@@ -70,7 +70,7 @@
       // automerge rule would otherwise match them), and with its own group so
       // approval does not block the weekly cargo PR.
       matchManagers: ["cargo"],
-      matchPackageNames: ["snow", "x25519-dalek", "sha2", "hmac", "tokio", "tokio-tungstenite"],
+      matchPackageNames: ["snow", "x25519-dalek", "chacha20poly1305", "sha2", "hmac", "tokio", "tokio-tungstenite"],
       groupName: "cargo crypto and runtime (manual review)",
       automerge: false,
       dependencyDashboardApproval: true,
@@ -88,6 +88,12 @@
       matchManagers: ["cargo"],
       matchPackageNames: ["hmac"],
       allowedVersions: "<0.13.0",
+    },
+    {
+      // Stays on the version `snow` resolves to: it is named only to switch on `zeroize` there.
+      matchManagers: ["cargo"],
+      matchPackageNames: ["chacha20poly1305"],
+      allowedVersions: "<0.12.0",
     },
     {
       matchManagers: ["cargo"],

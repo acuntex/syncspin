@@ -38,7 +38,8 @@ sha2 = "0.10.9"
 # Pinned exactly: the Sentinel fallback re-reads a failed handshake message on the same state, which
 # relies on `read_message` restoring its symmetric checkpoint on every error and on the replay's `E`
 # token re-installing the cipher key with nonce 0. A patch release is re-verified by
-# `a_failed_read_can_be_retried_with_another_psk` in `syncspin-core` before the pin moves.
+# `a_failed_read_can_be_retried_with_another_psk` in `syncspin-core` before the pin moves, and
+# `chacha20poly1305` below moves to the version the new release resolves to.
 snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "default-resolver-crypto"] }
 x25519-dalek = "3.0.0"
 # Named only to switch on `zeroize`: snow builds this cipher from the key for every message, and since
