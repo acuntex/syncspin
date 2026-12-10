@@ -5,8 +5,7 @@ present itself as one; "Sendspin" is used only to describe the protocol it speak
 
 This file is for agents and contributors working in this repository.
 
-Language: talk to users in German (another language on request); everything in the repository, issues, pull requests and
-commits is English.
+Language: everything in the repository, issues, pull requests and commits is English.
 
 ## Layout
 
