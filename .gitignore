@@ -12,8 +12,9 @@
 /identity.key
 /identity.json
 
-# Code factory: run artifacts, per-machine Claude Code settings and personal Claude Code notes.
+# Local run data, plans and notes, per-machine Claude Code settings and personal notes.
 /.factory/
+/docs/superpowers/
 /.claude/settings.local.json
 CLAUDE.local.md
 
