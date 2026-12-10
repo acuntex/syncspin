@@ -10,6 +10,7 @@
       "Edit(/.github/workflows/**)",
       "Edit(/deny.toml)",
       "Edit(/lefthook.yml)",
+      "Edit(/opencode.json)",
       "Bash(sudo *)",
       "Bash(apt *)",
       "Bash(apt-get *)",

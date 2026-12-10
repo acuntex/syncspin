@@ -7,6 +7,9 @@ What changes (before and after) and why, in a few sentences.
 
 ## Template fields
 
+<!-- If work of the issue is left, split it into a new issue before the pull request leaves draft, so that this pull
+request closes its issue. GitHub closes the issue on merge only if the keyword is in this description. -->
+
 - Issue: Closes #<number> | none
 - Plan: <one line on what the plan covered, or "cheap fix" with a reason>
 - Created by agent: <yes or no>
@@ -35,3 +38,6 @@ What the reviewer should check in particular, and decisions that need a human, o
 - [ ] No key material, PSK, pairing record or Noise handshake hash appears in code, fixtures, output or commits.
 - [ ] A spec deviation has an entry in `docs/spec-deviations.md` and a test.
 - [ ] Commits follow Conventional Commits.
+- [ ] Tests exist and were seen failing first, then passing.
+- [ ] The process diagrams (`docs/processes.md`) are still accurate.
+- [ ] No `[ci skip]` commits; changes to `.github/workflows/`, `deny.toml`, `lefthook.yml`, `opencode.json` and `.claude/` are scrutinised.

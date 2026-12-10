@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 450" width="1060" height="450" role="img">
 <title>Pull request lifecycle</title>
-<desc>States of a pull request from the reviewed local state through Draft, pipeline, Ready and merge to the clean-up.</desc>
+<desc>States of a pull request from the reviewed local state through draft, CI, ready and merge to the clean-up.</desc>
 <style>
 .bg{fill:#ffffff}
 text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;dominant-baseline:central}

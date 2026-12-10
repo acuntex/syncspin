@@ -1,13 +1,12 @@
 # syncspin
 
-Sendspin protocol client and server library for Rust. It is **not** an official Sendspin
-implementation and must never present itself as one; "Sendspin" is used only to describe the
-protocol it speaks (see the spec's `TRADEMARKS.md`).
+Sendspin protocol client and server library for Rust. It is **not** an official Sendspin implementation and must never
+present itself as one; "Sendspin" is used only to describe the protocol it speaks (see the spec's `TRADEMARKS.md`).
 
 This file is for agents and contributors working in this repository.
 
-Language: talk to users in German (another language on request); repository, issue, pull request and
-commit text is English.
+Language: talk to users in German (another language on request); everything in the repository, issues, pull requests and
+commits is English.
 
 ## Layout
 
@@ -15,91 +14,116 @@ commit text is English.
 | ------------------------- | ------------------------------------------------------------------------------- |
 | `crates/syncspin-core/`   | Noise handshake, framing, messages, clock filter. No transport, no device code. |
 | `crates/syncspin-client/` | Client session loop, `Sink` trait, event stream.                                |
-| `crates/syncspin-server/` | Listener, one group, roles, streams, pairing and discovery (`0.2`).             |
-| `examples/player-pipe/`   | Runnable reference player: PCM on stdout, status lines on stderr.               |
-| `examples/server-demo/`   | Runnable reference server: approves one client and streams a tone.              |
-| `examples/mdns-pair/`     | One-command mDNS smoke test: advertises, discovers, approves, streams, exits.   |
+| `crates/syncspin-server/` | Listener, one group, roles, streams, pairing and discovery.                     |
+| `examples/player-pipe/`   | Reference player and `Sink`: PCM on stdout, status lines on stderr.             |
+| `examples/server-demo/`   | Reference host: approves one client and streams a tone.                         |
+| `examples/mdns-pair/`     | mDNS smoke test with both roles in one process; the exit code is the result.    |
 | `docs/`                   | Design, spec deviations, the testing handbook and the process diagrams.         |
 | `scripts/`                | Role matrix, coverage, release and commit message checks.                       |
 | `.claude/`                | Agent settings, skills, the reviewer agent and small hooks.                     |
 | `tests/hooks/`            | Tests of the hooks and the commit message check.                                |
-| `CLAUDE.md`               | Only points here; edit `AGENTS.md`.                                             |
 
-`player-pipe` is the reference `Sink`: it shows the event loop, the identity file and the reconnect
-policy without device code. `server-demo` is the reference host: it shows the approval gate, the
-event loop and the push data plane, and holds no files. `mdns-pair` is the smoke test: both roles in
-one process, two mDNS daemons, and a format-and-byte gate that decides the exit code.
-
-**Layering rule:** `syncspin-core` never imports `syncspin-client` or `syncspin-server`, and it
-never knows a transport. A dependency pointing from core towards a crate is a bug, not a shortcut.
+**Layering rule:** `syncspin-core` never imports `syncspin-client` or `syncspin-server`, and it never knows a transport.
+A dependency pointing from core towards a crate is a bug, not a shortcut.
 
 ## Commands
 
 ```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --locked
 cargo test --workspace --features pairing-code,storage-file --locked
-cargo test -p mdns-pair --features mdns --locked        # the flow behind mdns-pair's own feature
-cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-cargo fmt --all -- --check
-cargo package -p syncspin-core --locked                 # publishability, before a release
-cargo package -p syncspin-server --locked               # once core and the client are on the registry
-cargo check -p syncspin-core -p syncspin-client --all-features \
-  --target armv7-unknown-linux-gnueabihf --locked       # the ARM guard, as CI runs it
-cargo check -p syncspin-server --all-features \
-  --target armv7-unknown-linux-gnueabihf --locked       # the same guard for the server, run it too
-cargo check -p syncspin-client \
-  --target armv7-unknown-linux-gnueabihf --locked       # the client with its default roles
-cargo check -p syncspin-client --no-default-features \
-  --target armv7-unknown-linux-gnueabihf --locked       # and with no role feature at all
-scripts/check-roles.sh                                 # every role feature set: tests, docs, clippy
-cargo zigbuild --target armv7-unknown-linux-gnueabihf  # once a dependency needs a C toolchain
-cargo deny check                                       # licences, advisories, sources
+cargo test -p mdns-pair --features mdns --locked          # the flow behind mdns-pair's own feature
+scripts/check-roles.sh                                    # every role feature set; run it for client changes
+cargo deny check                                          # licences, advisories, sources
+pnpm exec prettier --check .                              # formatting
 (for t in tests/hooks/*.sh; do bash "$t" || exit 1; done) # hook tests
-pnpm exec prettier --check .                           # formatting
-scripts/coverage.sh                                    # coverage, all features, advisory
 ```
 
-The ARMv7 build is the one that decides whether this library is usable where it is needed: it must
-stay green. `zigbuild` needs `cargo-zigbuild` and a `zig` binary.
+The ARMv7 guard and MSRV commands are in [`docs/testing.md`](docs/testing.md), the CI gates and release mechanics in
+[`CONTRIBUTING.md`](CONTRIBUTING.md). The ARMv7 build decides whether this library is usable where it is needed: it must
+stay green.
 
-## Changes land through a pull request
+## Hard rules
 
-`main` requires eleven checks (`lint`, `test`, `msrv`, `arm`, `deny`, `docs`, `secrets` and the four
-`mutants` shards, `mutants (0)` to `mutants (3)`) and applies them to administrators as well, so a
-direct push to `main` is rejected. No commit goes to `main` directly - not a one-line documentation
-fix, not a runner label bump, not a commit whose checks you expect to pass.
+- **No unencrypted path, ever.** A peer that does not complete the Noise handshake is refused. There is no plaintext
+  fallback and no downgrade - not behind a flag, not in a test.
+- **Never log key material or pairing records.** No static keys, no PSKs, no pairing blobs, no Noise handshake hashes -
+  not at `trace`, not in `Debug` output, not in error strings.
+- **The role feature defaults stay `player`, `controller`, `metadata`.** `artwork` and `color` stay off unless a caller
+  opts in; `visualizer` and `source` are not implemented. The other features are listed in the `Cargo.toml` files.
+- **MSRV 1.89.** A dependency that demands more is pinned or replaced, not silently accepted; the `msrv` CI job is the
+  gate.
+- **Names and licence are fixed:** crates `syncspin-core`, `syncspin-client` and `syncspin-server`; licence
+  `MIT OR Apache-2.0`. Renames break downstream consumers and the published crates.
+- **Spec deviations only shrink.** A deviation is accepted only as a small tolerance that improves stability or
+  compatibility with existing systems such as Music Assistant, and a change must not add one when conforming is
+  feasible. Each one is documented with that justification in `docs/spec-deviations.md` and covered by a test. Where
+  Music Assistant and the spec disagree, the spec wins.
+- **A capability claim is checked against the tree, not against memory.** When a change adds or removes a capability or
+  finishes a milestone, read `README.md`, `docs/spec-deviations.md`, `docs/testing.md`, `SECURITY.md` and the doc
+  comments for the sentences it just made false. Grep first for `planned`, `stub`, `publish = false`, `not implemented`
+  and release versions.
+- **This repository is public.** No personal names, home-directory paths, device names, hostnames, IP addresses, account
+  names or details of downstream or private projects may appear in code, comments, tests, commit messages or docs. When
+  porting code from elsewhere, rewrite the comments instead of copying them. The account in a repository URL is a
+  location, not an account name; it is the one permitted occurrence.
 
-```sh
-git switch -c docs/<topic>
-# commit on the branch, then
-git push -u origin docs/<topic>
-# open the pull request, let the eleven checks run, merge squashed
-```
+## Tests
 
-Wait for the checks before merging: a green run after the merge proves nothing was gated. A push
-straight to `main` is the one mistake that leaves the gates decorative, which is why it is a rule
-here rather than a preference.
+Tests are hermetic: no network, no audio device, no listener on a real port unless the suite binds `127.0.0.1`
+explicitly and owns it. A fake server is preferred over a live Music Assistant.
+
+## Downstream consumers
+
+Applications that add device-specific behaviour depend on `syncspin-client`, by path during development and by a pinned
+git tag afterwards.
+
+- A consumer's ARMv7 build against glibc 2.24 counts as a regression here when it breaks, even if the workspace tests
+  pass.
+- Key material and pairing records belong to the consumer. This crate never rotates a keypair on its own and never
+  writes into a file it does not own.
+- A consumer's behaviour must stay identical across internal refactorings; its behaviour tests (volume clamp, mute,
+  platform integration) are part of the acceptance criteria for changes in `syncspin-client`.
 
 ## Autonomy: level 4 (approver) at most
 
-Work at most up to the pull request. The maintainer reviews and merges.
+Levels as in Feng et al., "Levels of Autonomy for AI Agents". Work at most up to the pull request. The maintainer
+reviews and merges.
 
-- Never merge, never approve, never push to `main`, never change protection rules or settings of the repository.
+- Never merge, never approve (also not with `gh pr review` or `gh api`), never push to `main`, never change protection
+  rules or settings of the repository. Comment with `gh pr comment`.
 
 ## Plans
 
-- Anything beyond a cheap fix gets a plan (`superpowers:writing-plans`) in `docs/superpowers/plans/` before code. A cheap
-  fix is at most about 30 changed lines in one crate, with no change to public API, protocol behaviour or crypto.
-- `docs/superpowers/` is ignored: plans and brainstorming notes are local and never committed. The issue and the pull
+- Anything beyond a cheap fix gets a plan (`superpowers:writing-plans`) before code. A cheap fix is at most about 30
+  changed lines in one crate, with no change to public API, protocol behaviour or crypto.
+- Plans and brainstorming notes live in the ignored `docs/superpowers/` and are never committed. The issue and the pull
   request are the public record.
+- While a plan is executed, commits on the local branch need no question. The review loop runs on the whole branch
+  before the first push. Reviews inside a superpowers skill do not replace it, and use Sonnet.
+
+## Tasks, issues and priorities
+
+- Tasks are GitHub issues. An issue text you write goes through the skill `review-loop` ("Issue texts") before it is
+  posted. Issue titles are short phrases without type or scope.
+- `/propose-feature` takes an idea to an issue and, if wanted, to a pull request. `/triage-tasks` sets the labels
+  `value:`, `effort:` and the derived `priority:`.
+- Cut work into small, architecturally coherent tasks (one component or responsibility, defined interfaces) so that
+  implementer and reviewer are not overloaded. Split a task that touches several components before starting.
 
 ## Formats
 
 - Commit message and pull request title: Conventional Commits, checked by `scripts/check-commit-msg.sh`.
-- Create pull requests as draft and fill in `.github/pull_request_template.md`. Check CI until it finishes and fix
-  failures under the review loop rules. When it is green, ask the user whether the pull request may leave draft. On no,
-  it stays draft: ask what is missing, change it (review loop) and ask again once green. The maintainer merges
-  (squash); set no reviewers.
+- Branch: `<type>/<short-description>`. No commit goes to `main` directly; `main` requires its CI checks, also for
+  administrators.
+- Create pull requests as draft. `gh pr create --body` does not apply the template, so copy the headings and order of
+  `.github/pull_request_template.md` into the description, filled in.
+- Check CI at sensible intervals until it finishes. Fix failures under the review loop rules; stop and ask the user if a
+  fix needs a new review round and none is left (a hanging pipeline: see Security). When it is green, ask the user
+  whether the pull request may leave draft. On no, it stays draft: ask what is missing, change it (review loop) and ask
+  again once green; on "not yet", ask in the next message, no polling. Only on their yes in chat, mark it ready
+  (`gh pr ready`). The maintainer merges (squash); set no reviewers.
 
 ## Review loop
 
@@ -123,14 +147,14 @@ Work at most up to the pull request. The maintainer reviews and merges.
 
 ## Quality gates
 
-- Test-driven development for code changes: write the test first and see it fail for the right reason (red), then
-  write the minimum code that passes (green), then refactor. A bug fix starts with a failing test. In `crates/` follow
-  the skill `superpowers:test-driven-development`; docs-only and harness-only changes do not need it.
+- Test-driven development for code changes: write the test first and see it fail for the right reason (red), then write
+  the minimum code that passes (green), then refactor. A bug fix starts with a failing test. In `crates/` follow the
+  skill `superpowers:test-driven-development`; docs-only and harness-only changes do not need it.
 - Before fixing a bug, a failing test or a red pipeline, find the cause with the skill
   `superpowers:systematic-debugging`.
-- Run the quick checks of what you changed before every commit; CI runs the full set. Never claim red, green or a
-  passed check without running it. Follow the skill `superpowers:verification-before-completion` before such a claim,
-  before a commit and before a pull request leaves draft (every kind of change).
+- Run the quick checks of what you changed before every commit; CI runs the full set, including the mutation gate. Never
+  claim red, green or a passed check without running it. Follow the skill `superpowers:verification-before-completion`
+  before such a claim, before a commit and before a pull request leaves draft (every kind of change).
 
 ## Asking the user
 
@@ -154,75 +178,16 @@ Work at most up to the pull request. The maintainer reviews and merges.
   memory is for personal preferences only.
 - Skills and plugins: keep the set small. `superpowers` is the base. Add further plugins only through a reviewed pull
   request, because every installed skill costs context.
-- Process diagrams: `docs/processes.md`; keep them current.
+- Process diagrams: [`docs/processes.md`](docs/processes.md); keep them current.
 
 ## Security
 
 - Never use, print, store or commit real credentials, tokens or keys. Use placeholders in examples and tests.
+- A secret was committed: stop and tell the user. If it exists only in local commits, rewrite them and do not push it.
+  If it was pushed, it counts as leaked: tell the user so the value is revoked (force pushes are denied; the maintainer
+  decides how to clean the branch).
 - A failing secret scan is a stop sign: never bypass it, also not with `[ci skip]` or `--no-verify`.
 - Hanging pipeline (pending, no runner, infrastructure error): stop and ask the user. Never disable a required check or
   any other protection to get past it.
-- Push only as `git push [-u] <remote> <branch>`; never force.
-
-## Hard rules
-
-- **No unencrypted path, ever.** A peer that does not complete the Noise handshake is refused.
-  There is no plaintext fallback and no downgrade - not behind a flag, not in a test.
-- **Never log key material or pairing records.** No static keys, no PSKs, no pairing blobs, no
-  Noise handshake hashes - not at `trace`, not in `Debug` output, not in error strings.
-- **The role feature defaults stay `player`, `controller`, `metadata`.**
-  `artwork`, `visualizer`, `color` and `source` stay off unless a caller opts in, and only
-  `syncspin-client` has role features: `player`, `controller` and `metadata` (on by default) and the
-  tables `storage-file`, `pairing-code` (core/client/server), `discovery` and `mdns`
-  (client/server). `artwork` is a role feature too (off by default: it holds images in memory and
-  advertises nothing until the host configures a channel) and so is `color` (off by default); `visualizer`
-  and `source` are not implemented. A set that turns a role off compiles other test files, so a change in the client
-  runs `scripts/check-roles.sh` as well. `storage-file` is off in
-  `syncspin-client` but on in `player-pipe`, so a workspace build enables it through feature
-  unification; `pairing-code`, `discovery` and `mdns` are off unless requested. `mdns-pair` has its
-  own `mdns` feature, which forwards to the client and server ones and is off by default: the flow
-  is built only with `--features mdns`.
-- **MSRV 1.89.** A dependency that demands more is pinned or replaced, not silently accepted; the
-  `msrv` CI job is the gate.
-- **Names and licence are fixed:** crates `syncspin-core`, `syncspin-client` and `syncspin-server`;
-  licence `MIT OR Apache-2.0`. Renames break downstream consumers and the published crates.
-- **The goal is fewer spec deviations over time.** A deviation is accepted only as a small
-  tolerance that improves stability or compatibility with existing systems such as Music Assistant.
-  Every other deviation is debt to pay down, and a change must not add one when conforming is
-  feasible. A new entry in `docs/spec-deviations.md` carries that justification.
-- **Spec deviations are documented** in `docs/spec-deviations.md` and covered by a test. Where
-  Music Assistant and the spec disagree, the spec wins.
-- **A capability claim is checked against the tree, not against memory.** The documents have drifted
-  three times: a `wss` feature that never existed, a README pinned to a tag older than the features
-  it described, and a server called "planned" after it shipped. When a change adds a capability,
-  removes one, or finishes a milestone, read `README.md`, `docs/spec-deviations.md`,
-  `docs/testing.md`, `SECURITY.md` and the doc comments for the sentences it just made false. Words
-  to grep first: `planned`, `stub`, `publish = false`, `not implemented`, and any release version.
-- **This repository is public.** No personal names, home-directory paths, device names, hostnames,
-  IP addresses, account names or details of downstream or private projects may appear in code,
-  comments, tests, commit messages or docs. When porting code from elsewhere, rewrite the comments
-  instead of copying them. The account in a repository URL is a location, not an account name; it is
-  the one permitted occurrence.
-- Everything in this repository is English: code, comments, commits, docs. Conventional Commits,
-  small verified steps.
-
-## Tests
-
-Tests are hermetic: no network, no audio device, no listener on a real port unless the suite binds
-`127.0.0.1` explicitly and owns it. A fake server is preferred over a live Music Assistant.
-
-## Relationship to downstream consumers
-
-The crate is consumed by applications that add device-specific behaviour: audio output, hardware
-controls, a local HTTP API. Those consumers depend on `syncspin-client` by path during development
-and by a pinned git tag afterwards.
-
-Consequences for changes here:
-
-- A consumer's ARMv7 build against glibc 2.24 counts as a regression here when it breaks, even if
-  the workspace tests pass.
-- Key material and pairing records belong to the consumer. This crate never rotates a keypair on its
-  own and never writes into a file it does not own.
-- A consumer's behaviour must stay identical across internal refactorings; its behaviour tests
-  (volume clamp, mute, platform integration) are part of the acceptance criteria for changes in
-  `syncspin-client`.
+- Push only as `git push [-u] <remote> <branch>`; never force. `.claude/settings.json` blocks the risky forms as a
+  convenience; branch protection of `main` is the enforcement.

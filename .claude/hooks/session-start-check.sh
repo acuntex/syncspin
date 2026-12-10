@@ -5,7 +5,7 @@
 root=${CLAUDE_PROJECT_DIR:-$PWD}
 
 missing=""
-for tool in git node pnpm cargo gh shellcheck gitleaks; do
+for tool in git node npm pnpm cargo gh shellcheck gitleaks; do
   command -v "$tool" >/dev/null 2>&1 || { missing="$missing $tool"; continue; }
   # A leftover corepack shim is on the PATH but does not run.
   [ "$tool" = pnpm ] && ! pnpm --version >/dev/null 2>&1 && missing="$missing $tool"

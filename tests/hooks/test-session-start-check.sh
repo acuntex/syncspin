@@ -22,7 +22,7 @@ valid_json() {
   fi
 }
 
-tools="git node pnpm cargo gh shellcheck gitleaks"
+tools="git node npm pnpm cargo gh shellcheck gitleaks"
 
 # stub_dir <dir> <tool>...: a directory with one executable stub per tool.
 # The git stub answers "git -C <dir> rev-parse --git-path ..." with $STUB_HOOK.
@@ -85,7 +85,7 @@ case "$out" in *"winget"*) r=0 ;; *) r=1 ;; esac
 check "Windows hint names winget" "$r"
 
 # 5. pnpm that is on the PATH but does not run (for example a leftover corepack shim) counts as missing.
-stub_dir "$tmp/broken-pnpm" git node cargo gh shellcheck gitleaks
+stub_dir "$tmp/broken-pnpm" git node npm cargo gh shellcheck gitleaks
 printf '#!/bin/sh\nexit 1\n' > "$tmp/broken-pnpm/pnpm"; chmod +x "$tmp/broken-pnpm/pnpm"
 out=$(PATH="$tmp/broken-pnpm" "$bash_bin" "$hook"); code=$?
 check "exit 0 when pnpm does not run" "$code"
