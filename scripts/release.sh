@@ -174,8 +174,9 @@ fi
 # 000102. A dry run has not applied the sed edits yet, so the check would only
 # report its own planned changes.
 if ! $dry_run; then
-  stale=$(grep -rnF --exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=.superpowers \
-    --exclude=Cargo.lock --exclude=CHANGELOG.md --exclude=release.sh "${previous}" . 2>/dev/null || true)
+  # `git grep` reads tracked files only, so build output and local notes never count.
+  stale=$(git grep -nF "${previous}" -- . ':!Cargo.lock' ':!CHANGELOG.md' ':!scripts/release.sh' \
+    ':!pnpm-lock.yaml' || true)
   if [ -n "$stale" ]; then
     printf 'the previous version is still named here:\n%s\n' "$stale" >&2
     printf 'edit those files, then run this script again\n' >&2

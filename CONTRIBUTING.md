@@ -39,8 +39,8 @@ cargo fmt --all -- --check
 pnpm exec prettier --check .
 ```
 
-Feature unification decides what those three runs cover. `syncspin-client` has no default
-features, but `player-pipe` enables `storage-file` by default, so the workspace run turns it on for
+Feature unification decides what those three runs cover. `syncspin-client` defaults to the
+`player`, `controller` and `metadata` roles, and `player-pipe` enables `storage-file` by default, so the workspace run turns it on for
 the client and runs the file backend's tests; `pairing-code` is off everywhere unless requested. The
 second run adds the code flows, and the third tests `syncspin-core` and `syncspin-client` with their
 own defaults — what a consumer that enables nothing gets. The workspace runs also cover
