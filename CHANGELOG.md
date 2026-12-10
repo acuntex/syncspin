@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Sections are generated from Conventional Commits with [git-cliff](cliff.toml).
 
+## [0.6.0] - 2026-12-10
+
+### Added
+
+- **server:** Derive send-ahead from reported timing and enforce buffer capacity (#69)
+
+- Player, controller, metadata, artwork and color role features (#72)
+
+- **examples:** Let server-demo revoke its approval after a delay (#73)
+
+- Add an AI code factory for OpenCode and Claude Code (#74)
+
+- **examples:** Let server-demo report a track without a player role (#75)
+
+- **factory:** Support the OpenCode 2.x command shape (#78)
+
+- **factory:** Start, resume and follow a run from an OpenCode client (#79)
+
+- **factory:** Make a run proportionate to the size of its task (#80)
+
+- **factory:** Add a minimal factory-supervisor agent (#81)
+
+### Changed
+
+- **client:** Drop two per-chunk copies on the audio path (#68)
+
+### Fixed
+
+- **deps:** Update cargo non-major (#71)
+
+- **scripts:** Isolate factory runs from user-level MCP servers and name failure causes (#76)
+
+- **scripts:** Keep the factory's permission rules out of interactive sessions (#77)
+
+- **deps:** Update snow to 0.10.3, raise the MSRV to 1.89, move to edition 2024 (#83)
+
+- **server:** End the player stream before an activation drops it (#118)
+
+- **server:** Hold playback activations while a pairing attempt runs (#122)
+
+- **server:** Re-handshake before a code pairing of a paired client (#123)
+
 ## [0.5.0] - 2026-11-18
 
 ### Added
