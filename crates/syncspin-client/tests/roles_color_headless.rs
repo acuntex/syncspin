@@ -9,7 +9,7 @@ mod fake_server;
 use std::time::Duration;
 
 use fake_server::{FakeServer, ServerOptions};
-use syncspin_client::{connect_headless, ClientConfig, Event, EventStream, Identity};
+use syncspin_client::{ClientConfig, Event, EventStream, Identity, connect_headless};
 
 async fn start(roles: &[&str]) -> (FakeServer, EventStream, syncspin_client::ClientHandle) {
     let server = FakeServer::start(ServerOptions {

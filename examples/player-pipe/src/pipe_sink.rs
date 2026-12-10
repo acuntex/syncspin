@@ -8,7 +8,7 @@
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use syncspin_client::{AudioFormat, AudioFrame, Sink};
 
 /// Forwards PCM frames to stdout and reports the format of the stream it was opened for.

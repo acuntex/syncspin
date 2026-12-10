@@ -122,34 +122,34 @@ pub use client::RepeatMode;
 #[cfg(feature = "metadata")]
 pub use client::TrackProgress;
 pub use client::{
-    clamp_volume, clamp_volume_with, connect_headless, connect_headless_with_psks, next_backoff,
-    Client, ClientHandle, ControlHandle, Event, EventStream, GoodbyeReason, PairingFailure,
-    PairingRequiredReason, PlaybackState, StreamEndReason, DEFAULT_PAIRING_TIMEOUT,
-    INITIAL_BACKOFF, NORMAL_PLAYBACK_SPEED,
+    Client, ClientHandle, ControlHandle, DEFAULT_PAIRING_TIMEOUT, Event, EventStream,
+    GoodbyeReason, INITIAL_BACKOFF, NORMAL_PLAYBACK_SPEED, PairingFailure, PairingRequiredReason,
+    PlaybackState, StreamEndReason, clamp_volume, clamp_volume_with, connect_headless,
+    connect_headless_with_psks, next_backoff,
 };
 #[cfg(feature = "player")]
 pub use client::{connect, connect_with_psks};
 #[cfg(feature = "artwork")]
-pub use config::{ArtworkChannel, ArtworkSource, ImageFormat, DEFAULT_MAX_ARTWORK_BYTES};
+pub use config::{ArtworkChannel, ArtworkSource, DEFAULT_MAX_ARTWORK_BYTES, ImageFormat};
 pub use config::{
-    AudioMode, ClientConfig, DeviceInfo, PskCategory, StoredPsk, VolumePolicy, DEFAULT_MAX_BACKOFF,
-    MAX_PLAYER_NAME_LEN,
+    AudioMode, ClientConfig, DEFAULT_MAX_BACKOFF, DeviceInfo, MAX_PLAYER_NAME_LEN, PskCategory,
+    StoredPsk, VolumePolicy,
 };
 #[cfg(feature = "pairing-code")]
 pub use config::{
     CodeFormat, CodeOutChannel, DEFAULT_PAIRING_WINDOW, MAX_PAIRING_PENDING_TEXT_LEN,
     STATIC_PAIRING_CODE_LEN,
 };
-#[cfg(all(feature = "discovery", feature = "player"))]
-pub use discovery::advertise;
 #[cfg(feature = "mdns")]
 pub use discovery::MdnsDiscovery;
-#[cfg(feature = "discovery")]
-pub use discovery::{advertise_headless, Inbound, DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT};
+#[cfg(all(feature = "discovery", feature = "player"))]
+pub use discovery::advertise;
 pub use discovery::{
-    discover_reachable_endpoint, discover_servers, reachable_endpoint, DiscoveredServer, Discovery,
-    ServiceAdvertisement, CLIENT_SERVICE_TYPE, DEFAULT_SENDSPIN_PATH, SERVER_SERVICE_TYPE,
+    CLIENT_SERVICE_TYPE, DEFAULT_SENDSPIN_PATH, DiscoveredServer, Discovery, SERVER_SERVICE_TYPE,
+    ServiceAdvertisement, discover_reachable_endpoint, discover_servers, reachable_endpoint,
 };
+#[cfg(feature = "discovery")]
+pub use discovery::{DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT, Inbound, advertise_headless};
 #[cfg(feature = "artwork")]
 pub use roles::artwork::ArtworkImage;
 #[cfg(feature = "player")]
@@ -173,7 +173,7 @@ pub(crate) mod test_support {
     #[cfg(feature = "player")]
     use std::time::Instant;
 
-    use anyhow::{bail, Result};
+    use anyhow::{Result, bail};
 
     use crate::config::StoredPsk;
     #[cfg(feature = "player")]

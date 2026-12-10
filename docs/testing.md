@@ -174,18 +174,18 @@ real `cargo`. The `lint` job runs the script.
 
 ## MSRV
 
-The workspace declares `rust-version = "1.85"`, and `rust-toolchain.toml` pins the `stable` channel,
+The workspace declares `rust-version = "1.89"`, and `rust-toolchain.toml` pins the `stable` channel,
 which wins over any toolchain chosen for the shell. A machine with only `stable` installed needs the
 toolchain first:
 
 ```sh
-rustup toolchain install 1.85.0
+rustup toolchain install 1.89.0
 
-RUSTUP_TOOLCHAIN=1.85.0 cargo test --workspace --locked
+RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked
 ```
 
 Without the install the second line fails to resolve the toolchain; without `RUSTUP_TOOLCHAIN` it
-would silently test the current stable and pass while 1.85 is broken. The `msrv` CI job does the same
+would silently test the current stable and pass while 1.89 is broken. The `msrv` CI job does the same
 thing, and prints `rustc --version` first so the log shows which compiler ran. A dependency that
 demands a newer compiler is pinned or replaced; raising the MSRV is a deliberate, documented
 decision, not a side effect of an update.

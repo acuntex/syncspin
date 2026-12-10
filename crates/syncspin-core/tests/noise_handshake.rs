@@ -4,13 +4,13 @@
 //! the wire behaviour - initiator vs. responder, PSK location, prologue and handshake payloads -
 //! instead of trusting the code under test twice. No network and no fixture is involved.
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 use snow::{Builder, HandshakeState, Keypair, TransportState as SnowTransportState};
 use syncspin_core::noise::{
-    psk_id_for, Identity, Initiator, Responder, Suite, TransportState, MAX_MESSAGE_LEN,
-    NOISE_PARAMS, SENTINEL_PSK, SENTINEL_PSK_ID,
+    Identity, Initiator, MAX_MESSAGE_LEN, NOISE_PARAMS, Responder, SENTINEL_PSK, SENTINEL_PSK_ID,
+    Suite, TransportState, psk_id_for,
 };
 
 /// A cleartext `client/init` announcing `suite` for `client_id`, as the first half of the prologue.

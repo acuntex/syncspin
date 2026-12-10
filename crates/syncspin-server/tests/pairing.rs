@@ -7,8 +7,8 @@
 
 mod common;
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use common::*;
@@ -476,7 +476,7 @@ async fn a_real_client_that_lost_its_record_connects_and_can_pair() -> Result<()
     loop {
         match next_event(&mut events).await {
             Event::ClientActivated { roles, .. } if roles.contains(&"player@v1".to_owned()) => {
-                break
+                break;
             }
             Event::CredentialMismatch { .. } => {
                 panic!("the re-paired connection reported a second credential mismatch")
@@ -640,10 +640,12 @@ async fn revoking_an_approval_takes_the_roles_and_the_audio_away() -> Result<()>
     let activate = client
         .read_activate(|activities| activities.is_empty())
         .await?;
-    assert!(activate
-        .active_roles
-        .unwrap_or_default()
-        .contains(&"player@v1".to_owned()));
+    assert!(
+        activate
+            .active_roles
+            .unwrap_or_default()
+            .contains(&"player@v1".to_owned())
+    );
 
     let mut writer = server.open_stream(TrackInfo::default());
     client
@@ -1723,10 +1725,12 @@ fn hello_with_pairing(method: PairingMethod, format: Option<CodeFormat>) -> Inco
         PairingMethod::DynamicCode => {
             hello.supported_pair_methods.dynamic_pairing_code = Some(DynamicPairingCodeMethod {
                 out_channels: vec!["display".to_owned()],
-                formats: vec![format
-                    .expect("a dynamic attempt has a format")
-                    .wire_name()
-                    .to_owned()],
+                formats: vec![
+                    format
+                        .expect("a dynamic attempt has a format")
+                        .wire_name()
+                        .to_owned(),
+                ],
             });
         }
         PairingMethod::PairingPsk => {}
@@ -1965,7 +1969,7 @@ async fn a_rehandshake_miss_does_not_fall_back_to_the_sentinel() -> Result<()> {
 #[cfg(feature = "pairing-code")]
 #[tokio::test]
 async fn the_dynamic_code_flow_checks_the_commitment_and_binds_the_code() -> Result<()> {
-    use syncspin_core::pairing::code::{commitment, DynamicCode};
+    use syncspin_core::pairing::code::{DynamicCode, commitment};
 
     let store = std::sync::Arc::new(MemoryStore::default());
     let server_identity = Identity::generate();

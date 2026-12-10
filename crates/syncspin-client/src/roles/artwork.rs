@@ -17,7 +17,7 @@
 
 use std::time::Instant;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use syncspin_core::clock::ClockFilter;
 use syncspin_core::messages::{ArtworkChannelState, ArtworkMessage, MAX_ARTWORK_CHANNELS};
 

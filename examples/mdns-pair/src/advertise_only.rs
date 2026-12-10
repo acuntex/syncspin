@@ -80,10 +80,12 @@ mod tests {
         wrapper
             .withdraw("_sendspin-server._tcp.local.")
             .expect("the withdrawal is forwarded");
-        assert!(wrapper
-            .browse("_sendspin._tcp.local.")
-            .expect("a browse is answered")
-            .is_empty());
+        assert!(
+            wrapper
+                .browse("_sendspin._tcp.local.")
+                .expect("a browse is answered")
+                .is_empty()
+        );
         assert_eq!(fake.advertised.load(Ordering::SeqCst), 1);
         assert_eq!(fake.withdrawn.load(Ordering::SeqCst), 1);
     }

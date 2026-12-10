@@ -11,15 +11,15 @@ use std::time::Duration;
 
 use anyhow::Result;
 use syncspin_client::{
-    advertise, AudioFormat as ClientFormat, AudioFrame, ClientConfig,
+    AudioFormat as ClientFormat, AudioFrame, ClientConfig,
     DiscoveredServer as ClientDiscoveredServer, Discovery as ClientDiscovery, Event as ClientEvent,
     EventStream as ClientEventStream, GoodbyeReason, Identity as ClientIdentity, Inbound,
-    ServiceAdvertisement as ClientAdvertisement, Sink,
+    ServiceAdvertisement as ClientAdvertisement, Sink, advertise,
 };
 use syncspin_server::{
-    DiscoveredClient, Discovery, Event, EventStream, Identity, Server, ServerConfig, ServerHandle,
-    ServiceAdvertisement, CLIENT_SERVICE_TYPE, DEFAULT_PATH, DEFAULT_SENDSPIN_PATH,
-    SERVER_SERVICE_TYPE,
+    CLIENT_SERVICE_TYPE, DEFAULT_PATH, DEFAULT_SENDSPIN_PATH, DiscoveredClient, Discovery, Event,
+    EventStream, Identity, SERVER_SERVICE_TYPE, Server, ServerConfig, ServerHandle,
+    ServiceAdvertisement,
 };
 
 /// A sink that accepts every call and keeps nothing; the test never announces a stream.

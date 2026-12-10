@@ -1,15 +1,15 @@
 //! Public client surface: events, handles and the connection entry point.
 
 use std::fmt;
-#[cfg(feature = "pairing-code")]
-use std::sync::atomic::AtomicU32;
+use std::sync::Arc;
 #[cfg(feature = "player")]
 use std::sync::atomic::AtomicU8;
+#[cfg(feature = "pairing-code")]
+use std::sync::atomic::AtomicU32;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use syncspin_core::pairing::token::encode_v0;
 #[cfg(feature = "metadata")]
 use tokio::sync::watch;
@@ -19,7 +19,7 @@ use tokio::task::JoinHandle;
 #[cfg(feature = "pairing-code")]
 use crate::config::CodeFormat;
 use crate::config::{ClientConfig, StoredPsk, VolumePolicy};
-use crate::pairing::{load_or_draw_pairing_psk, PairingPsk};
+use crate::pairing::{PairingPsk, load_or_draw_pairing_psk};
 use crate::roles::ensure_roles;
 use crate::session::{self, Carried, Transport};
 #[cfg(feature = "player")]
@@ -936,10 +936,10 @@ impl Drop for ClientHandle {
     fn drop(&mut self) {
         // `finished` takes the task, so a handle that is only waiting on the connection does not
         // stop it; a handle that is dropped asks the connection to end and says why.
-        if self.task.is_some() {
-            if let Some(shutdown) = self.shutdown.take() {
-                let _ = shutdown.send(GoodbyeReason::Shutdown);
-            }
+        if self.task.is_some()
+            && let Some(shutdown) = self.shutdown.take()
+        {
+            let _ = shutdown.send(GoodbyeReason::Shutdown);
         }
     }
 }

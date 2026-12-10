@@ -68,7 +68,7 @@ others, and so the consumer focuses on device integration.
 - **ARMv7 target:** 32-bit ARM, glibc 2.24, built with `cargo zigbuild`. No dependencies that break
   there (no `ring`/`openssl`, no forced `cpal`). Crypto stays with `snow` + `x25519-dalek`; CPace
   only with vetted primitives.
-- **MSRV:** 1.85, with a dedicated CI job and a README line; if a dependency demands more, pin it or
+- **MSRV:** 1.89, with a dedicated CI job and a README line; if a dependency demands more, pin it or
   raise the MSRV deliberately and document it.
 - **Trademark:** "Sendspin" is governed by spec/TRADEMARKS.md → project name `syncspin`, README
   describes it as a "Sendspin protocol client and server library", no logos, no claim of being
@@ -397,7 +397,7 @@ not stage 3:
   three crates — `syncspin-core`, `syncspin-client`, `syncspin-server`; a facade crate named
   `syncspin` was considered and dropped, so no crate carries the bare project name. The repository is **public from
   day one**, which is what makes the Renovate App free and the Actions minutes unlimited.
-- **MSRV:** 1.85, checked by a CI job.
+- **MSRV:** 1.89, checked by a CI job.
 - **Feature defaults:** `player`, `controller`, `metadata` are on; `artwork`, `visualizer`, `color`,
   `source` are off unless requested.
 - **CPace fallback decided up front:** if the existing crates miss draft-21, we build the MCF/sid

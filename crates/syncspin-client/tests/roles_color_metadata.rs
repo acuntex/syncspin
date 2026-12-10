@@ -10,7 +10,7 @@ mod fake_server;
 use std::time::Duration;
 
 use fake_server::{FakeServer, ServerOptions};
-use syncspin_client::{connect_headless, ClientConfig, Event, EventStream, Identity};
+use syncspin_client::{ClientConfig, Event, EventStream, Identity, connect_headless};
 
 const BAD: &str = r#"{"type":"server/state","payload":{"metadata":{"timestamp":0,"title":"Lost"},"color":{"timestamp":0,"accent":[0,300,0]}}}"#;
 

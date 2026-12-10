@@ -18,7 +18,7 @@
 //! does that for a session reading frame by frame; [`reassemble_binary`] does it for a sequence
 //! already in hand. This module does no I/O.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 
 pub use crate::noise::MAX_PLAINTEXT_LEN;
 

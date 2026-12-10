@@ -27,9 +27,9 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use syncspin_client::storage::Storage;
 use syncspin_client::{
-    connect, AudioMode, ClientConfig, CodeFormat, CodeOutChannel, Event, EventStream, Identity,
-    PairingFailure, PskCategory, Sink, StoredPsk, VolumePolicy, DEFAULT_PAIRING_TIMEOUT,
-    DEFAULT_PAIRING_WINDOW,
+    AudioMode, ClientConfig, CodeFormat, CodeOutChannel, DEFAULT_PAIRING_TIMEOUT,
+    DEFAULT_PAIRING_WINDOW, Event, EventStream, Identity, PairingFailure, PskCategory, Sink,
+    StoredPsk, VolumePolicy, connect,
 };
 use syncspin_core::messages::{PairingActivation, ServerActivate};
 use syncspin_core::pairing::code::DynamicCode;
@@ -396,9 +396,11 @@ async fn a_failed_server_tag_retries_with_the_same_code() {
         "a retry keeps the code the operator already typed"
     );
 
-    assert!(observed(server.wait_for_pair_retry())
-        .await
-        .expect("the client must retry the second failed round"),);
+    assert!(
+        observed(server.wait_for_pair_retry())
+            .await
+            .expect("the client must retry the second failed round"),
+    );
     assert_eq!(
         expect_code(&mut events, CodeFormat::Digits, 3).await,
         first,
@@ -653,8 +655,8 @@ async fn attempts_that_end_before_their_first_round_do_not_count() {
 
 /// Decodes an unpadded base64url string, failing the assertion when it is malformed.
 fn base64_url(value: &str) -> Vec<u8> {
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     URL_SAFE_NO_PAD
         .decode(value)
         .expect("the value is unpadded base64url")

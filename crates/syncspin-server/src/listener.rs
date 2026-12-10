@@ -18,24 +18,24 @@
 //! A failure decided from `client/init` alone is answered with `server/error` and a close; every
 //! later failure is silent, which is why the handshake paths here close without a message.
 
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use anyhow::{Context, Result, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use futures_util::{SinkExt, StreamExt};
 use syncspin_core::framing::{
-    decode_frame, encode_binary, Frame as PlaintextFrame, BINARY_MESSAGE_ID_JSON,
+    BINARY_MESSAGE_ID_JSON, Frame as PlaintextFrame, decode_frame, encode_binary,
 };
 use syncspin_core::messages::{
     ClientHello, ClientPairAuth, ClientPairConfirm, ClientPairFinalize, ClientPairInit,
-    ClientPairPending, ClientPairRetry, DecodeError, Incoming, NoiseHandshake, PairingActivation,
-    ServerActivate, ServerError, ServerHello, ServerInit, ServerTime, PROTOCOL_VERSION,
+    ClientPairPending, ClientPairRetry, DecodeError, Incoming, NoiseHandshake, PROTOCOL_VERSION,
+    PairingActivation, ServerActivate, ServerError, ServerHello, ServerInit, ServerTime,
 };
 use syncspin_core::noise::{
-    psk_id_for, Initiator, PskOutcome, Suite, TransportState, SENTINEL_PSK,
+    Initiator, PskOutcome, SENTINEL_PSK, Suite, TransportState, psk_id_for,
 };
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -44,10 +44,10 @@ use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, 
 use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{
-    accept_hdr_async, connect_async_with_config, MaybeTlsStream, WebSocketStream,
+    MaybeTlsStream, WebSocketStream, accept_hdr_async, connect_async_with_config,
 };
 
-use crate::group::{Group, Outbound, CONTROLLER_ROLE, METADATA_ROLE, PLAYER_ROLE};
+use crate::group::{CONTROLLER_ROLE, Group, METADATA_ROLE, Outbound, PLAYER_ROLE};
 use crate::pairing::{self, Attempt, CodeFormat, PairingMethod};
 use crate::stream::AudioFormat;
 use crate::{Command, Event, Registry, ServerConfig};
@@ -489,13 +489,13 @@ impl Connection {
                     return Ok(Some(Frame {
                         body: FrameBody::Text(text.as_str().to_owned()),
                         arrived: Instant::now(),
-                    }))
+                    }));
                 }
                 Some(Ok(Message::Binary(bytes))) => {
                     return Ok(Some(Frame {
                         body: FrameBody::Binary(bytes.to_vec()),
                         arrived: Instant::now(),
-                    }))
+                    }));
                 }
                 Some(Ok(Message::Ping(payload))) => self
                     .socket
@@ -507,7 +507,7 @@ impl Connection {
                     return Ok(Some(Frame {
                         body: FrameBody::Closed,
                         arrived: Instant::now(),
-                    }))
+                    }));
                 }
                 Some(Err(error)) => return Err(error).context("the WebSocket read failed"),
             }
@@ -1245,7 +1245,9 @@ impl Session<'_> {
             bail!("the client did not offer this pairing method and format");
         }
         if self.config.storage.is_none() {
-            bail!("this server has no pairing store, so it cannot keep the record a code flow produces");
+            bail!(
+                "this server has no pairing store, so it cannot keep the record a code flow produces"
+            );
         }
         #[cfg(not(feature = "pairing-code"))]
         {
@@ -1745,7 +1747,7 @@ impl Session<'_> {
                     Ok(Some(Incoming::NoiseHandshake(handshake))) => {
                         break URL_SAFE_NO_PAD
                             .decode(&handshake.data)
-                            .context("re-handshake message 2 is not base64url")?
+                            .context("re-handshake message 2 is not base64url")?;
                     }
                     _ => continue,
                 },

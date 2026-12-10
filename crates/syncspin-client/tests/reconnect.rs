@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect, next_backoff, AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, Codec,
-    Event, EventStream, Identity, Sink, VolumePolicy, DEFAULT_PAIRING_TIMEOUT, INITIAL_BACKOFF,
+    AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, Codec, DEFAULT_PAIRING_TIMEOUT,
+    Event, EventStream, INITIAL_BACKOFF, Identity, Sink, VolumePolicy, connect, next_backoff,
 };
 use syncspin_core::messages::ClientState;
 

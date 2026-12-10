@@ -64,9 +64,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use anyhow::{Context, Result, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -80,11 +80,11 @@ pub use syncspin_core::noise::Identity;
 #[cfg(feature = "mdns")]
 pub use crate::discovery::MdnsDiscovery;
 pub use crate::discovery::{
-    discover_clients, DiscoveredClient, Discovery, ServiceAdvertisement, CLIENT_SERVICE_TYPE,
-    DEFAULT_SENDSPIN_PATH, SERVER_SERVICE_TYPE,
+    CLIENT_SERVICE_TYPE, DEFAULT_SENDSPIN_PATH, DiscoveredClient, Discovery, SERVER_SERVICE_TYPE,
+    ServiceAdvertisement, discover_clients,
 };
 pub use crate::pairing::{
-    CodeFormat, PairingMethod, PairingRecord, PairingStore, DEFAULT_PAIRING_TIMEOUT,
+    CodeFormat, DEFAULT_PAIRING_TIMEOUT, PairingMethod, PairingRecord, PairingStore,
 };
 pub use crate::stream::{AudioFormat, Codec, StreamWriter, TrackInfo, WriteError, WriteOutcome};
 

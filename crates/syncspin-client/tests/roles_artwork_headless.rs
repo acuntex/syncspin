@@ -10,8 +10,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect_headless, ArtworkChannel, ArtworkSource, ClientConfig, ClientHandle, Event,
-    EventStream, Identity, ImageFormat,
+    ArtworkChannel, ArtworkSource, ClientConfig, ClientHandle, Event, EventStream, Identity,
+    ImageFormat, connect_headless,
 };
 use syncspin_core::messages::ArtworkMessage;
 
@@ -90,7 +90,7 @@ async fn artwork(events: &mut EventStream, within: Duration) -> Option<(u8, Opti
     loop {
         match tokio::time::timeout_at(deadline, events.next()).await {
             Ok(Some(Event::Artwork { channel, image })) => {
-                return Some((channel, image.map(|image| image.data)))
+                return Some((channel, image.map(|image| image.data)));
             }
             Ok(Some(_)) => continue,
             Ok(None) => panic!("the stream ended"),
@@ -167,9 +167,11 @@ async fn a_stream_end_clears_the_channels_and_stops_the_stream() {
         .expect("an image");
     // A pause ends the player stream only and leaves artwork alone.
     server.stream_end_for(&["player"]);
-    assert!(artwork(&mut events, Duration::from_millis(400))
-        .await
-        .is_none());
+    assert!(
+        artwork(&mut events, Duration::from_millis(400))
+            .await
+            .is_none()
+    );
     server.stream_end_for(&["artwork"]);
     assert_eq!(
         artwork(&mut events, Duration::from_secs(3)).await,
@@ -177,9 +179,11 @@ async fn a_stream_end_clears_the_channels_and_stops_the_stream() {
     );
     // Data after the end is discarded until the next stream/start.
     send_image(&server, 0, now_us() - 1_000, &[2]);
-    assert!(artwork(&mut events, Duration::from_millis(400))
-        .await
-        .is_none());
+    assert!(
+        artwork(&mut events, Duration::from_millis(400))
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -188,9 +192,11 @@ async fn an_image_over_the_cap_is_discarded_without_an_event() {
     ready(&mut server).await;
     server.json(START);
     send_image(&server, 0, now_us() - 1_000, &[0; 10]);
-    assert!(artwork(&mut events, Duration::from_millis(600))
-        .await
-        .is_none());
+    assert!(
+        artwork(&mut events, Duration::from_millis(600))
+            .await
+            .is_none()
+    );
     // The sequence rules held, so the next image on the same stream still arrives.
     send_image(&server, 0, now_us() - 1_000, &[7, 7]);
     assert_eq!(
@@ -205,9 +211,11 @@ async fn data_outside_an_active_stream_is_discarded_without_closing() {
     ready(&mut server).await;
     // No stream/start yet: well-formed messages are dropped and the connection stays up.
     send_image(&server, 0, now_us() - 1_000, &[1]);
-    assert!(artwork(&mut events, Duration::from_millis(500))
-        .await
-        .is_none());
+    assert!(
+        artwork(&mut events, Duration::from_millis(500))
+            .await
+            .is_none()
+    );
     server.json(START);
     send_image(&server, 0, now_us() - 1_000, &[3]);
     assert_eq!(
@@ -222,9 +230,11 @@ async fn a_mismatching_stream_start_is_ignored() {
     ready(&mut server).await;
     server.json(r#"{"type":"stream/start","payload":{"server_transmitted":0,"artwork":{"channels":[{"source":"album","format":"png","width":9,"height":8}]}}}"#);
     send_image(&server, 0, now_us() - 1_000, &[1]);
-    assert!(artwork(&mut events, Duration::from_millis(500))
-        .await
-        .is_none());
+    assert!(
+        artwork(&mut events, Duration::from_millis(500))
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]

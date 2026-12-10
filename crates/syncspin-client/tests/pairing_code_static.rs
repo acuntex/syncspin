@@ -25,8 +25,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use syncspin_client::storage::Storage;
 use syncspin_client::{
-    connect, AudioMode, ClientConfig, Event, EventStream, Identity, PairingFailure, PskCategory,
-    Sink, StoredPsk, VolumePolicy, DEFAULT_PAIRING_TIMEOUT, DEFAULT_PAIRING_WINDOW,
+    AudioMode, ClientConfig, DEFAULT_PAIRING_TIMEOUT, DEFAULT_PAIRING_WINDOW, Event, EventStream,
+    Identity, PairingFailure, PskCategory, Sink, StoredPsk, VolumePolicy, connect,
 };
 use syncspin_core::messages::{PairingActivation, ServerActivate};
 

@@ -1,7 +1,7 @@
 //! Clock-filter behaviour: convergence, the readiness threshold, outlier weighting, the
 //! server/local round trip and reset.
 
-use syncspin_core::clock::{ClockFilter, TimeSample, READY_AFTER_SAMPLES};
+use syncspin_core::clock::{ClockFilter, READY_AFTER_SAMPLES, TimeSample};
 
 /// Synthetic offset of the server clock relative to the local clock, in microseconds.
 const OFFSET_US: i64 = 250_000;

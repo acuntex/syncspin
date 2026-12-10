@@ -1812,13 +1812,13 @@ async fn ending_a_track_sends_an_end_and_the_next_start_opens_a_new_stream() -> 
     // `stream/clear` between them would be the track-jump path and would fail this row.
     let mut stream_messages = Vec::new();
     while stream_messages.len() < 2 {
-        if let Received::Json(message) = client.next_received().await? {
-            if matches!(
+        if let Received::Json(message) = client.next_received().await?
+            && matches!(
                 message.as_ref(),
                 Incoming::StreamEnd(_) | Incoming::StreamStart(_) | Incoming::StreamClear(_)
-            ) {
-                stream_messages.push(*message);
-            }
+            )
+        {
+            stream_messages.push(*message);
         }
     }
     match &stream_messages[0] {

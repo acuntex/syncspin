@@ -31,7 +31,7 @@
 
 use std::fmt;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 
 /// Version 0's payload length: a 32-byte public key and a 32-byte pairing PSK.
 const VERSION_0_PAYLOAD_LEN: usize = 64;
@@ -227,7 +227,7 @@ fn base32_encode(bytes: &[u8]) -> String {
     if bits > 0 {
         text.push(ALPHABET[((buffer << (5 - bits)) & 0x1f) as usize] as char);
     }
-    while text.len() % 8 != 0 {
+    while !text.len().is_multiple_of(8) {
         text.push('=');
     }
     text

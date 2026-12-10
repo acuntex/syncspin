@@ -1,11 +1,11 @@
 //! Property tests for the parts of the protocol with an input space rather than a handful of
 //! cases: fragmentation, reassembly of arbitrary bytes, the PSK id derivation and envelope parsing.
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use proptest::prelude::*;
 use syncspin_core::framing::{
-    reassemble_binary, split_binary, Reassembler, BINARY_MESSAGE_ID_FRAGMENT, MAX_PLAINTEXT_LEN,
+    BINARY_MESSAGE_ID_FRAGMENT, MAX_PLAINTEXT_LEN, Reassembler, reassemble_binary, split_binary,
 };
 use syncspin_core::messages::Incoming;
 use syncspin_core::noise::psk_id_for;

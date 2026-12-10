@@ -12,27 +12,27 @@
 
 use std::time::Duration;
 
-pub use anyhow::{bail, Context, Result};
-pub use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+pub use anyhow::{Context, Result, bail};
 pub use base64::Engine as _;
+pub use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 pub use futures_util::{SinkExt, StreamExt};
-pub use syncspin_core::framing::{decode_frame, encode_binary, Frame, BINARY_MESSAGE_ID_JSON};
+pub use syncspin_core::framing::{BINARY_MESSAGE_ID_JSON, Frame, decode_frame, encode_binary};
 pub use syncspin_core::messages::{
-    AudioChunkHeader, ClientGoodbye, ClientHello, ClientInit, ClientState, ClientTime, DeviceInfo,
-    GroupUpdate, Incoming, NoiseHandshake, PlayerState, PlayerSupport, ServerActivate, ServerHello,
-    ServerInit, ServerState, ServerTime, StreamStart, SupportedFormat, SupportedPairMethods,
-    UnpairedAccess, AUDIO_CHUNK_ID, PROTOCOL_VERSION,
+    AUDIO_CHUNK_ID, AudioChunkHeader, ClientGoodbye, ClientHello, ClientInit, ClientState,
+    ClientTime, DeviceInfo, GroupUpdate, Incoming, NoiseHandshake, PROTOCOL_VERSION, PlayerState,
+    PlayerSupport, ServerActivate, ServerHello, ServerInit, ServerState, ServerTime, StreamStart,
+    SupportedFormat, SupportedPairMethods, UnpairedAccess,
 };
 pub use syncspin_core::noise::{
-    Identity, Responder, Suite, TransportState, SENTINEL_PSK, SENTINEL_PSK_ID,
+    Identity, Responder, SENTINEL_PSK, SENTINEL_PSK_ID, Suite, TransportState,
 };
 pub use syncspin_server::{
-    AudioFormat, Event, EventStream, Server, ServerConfig, ServerHandle, DEFAULT_PATH,
+    AudioFormat, DEFAULT_PATH, Event, EventStream, Server, ServerConfig, ServerHandle,
 };
 pub use tokio::net::TcpStream;
-pub use tokio_tungstenite::tungstenite::protocol::Role;
 pub use tokio_tungstenite::tungstenite::Message;
-pub use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+pub use tokio_tungstenite::tungstenite::protocol::Role;
+pub use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
 /// How long a test waits for anything at all.
 pub const TIMEOUT: Duration = Duration::from_secs(10);
@@ -262,14 +262,14 @@ impl FakeClient {
                     match plaintext.first() {
                         Some(&BINARY_MESSAGE_ID_JSON) => {
                             return String::from_utf8(plaintext[1..].to_vec())
-                                .context("the decrypted JSON is not valid UTF-8")
+                                .context("the decrypted JSON is not valid UTF-8");
                         }
                         Some(_) => continue,
                         None => bail!("an empty Noise plaintext is a protocol error"),
                     }
                 }
                 Some(Message::Ping(_)) | Some(Message::Pong(_)) | Some(Message::Frame(_)) => {
-                    continue
+                    continue;
                 }
                 Some(Message::Close(_)) | None => bail!("the server closed the connection"),
             }
@@ -517,7 +517,7 @@ impl FakeClient {
                     }
                 }
                 Some(Message::Ping(_)) | Some(Message::Pong(_)) | Some(Message::Frame(_)) => {
-                    continue
+                    continue;
                 }
                 Some(Message::Close(_)) | None => bail!("the server closed the connection"),
             }
@@ -532,10 +532,10 @@ impl FakeClient {
         mut want: impl FnMut(Incoming) -> Option<T>,
     ) -> Result<T> {
         loop {
-            if let Received::Json(message) = self.next_received().await? {
-                if let Some(value) = want(*message) {
-                    return Ok(value);
-                }
+            if let Received::Json(message) = self.next_received().await?
+                && let Some(value) = want(*message)
+            {
+                return Ok(value);
             }
         }
     }

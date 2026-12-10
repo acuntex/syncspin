@@ -14,19 +14,19 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use anyhow::{anyhow, bail, Context, Result};
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use futures_util::{SinkExt, StreamExt};
 use snow::{Builder, HandshakeState, Keypair, TransportState as SnowTransport};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio::sync::Notify;
+use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
-use tokio_tungstenite::tungstenite::{protocol::Role, Error as WsError, Message};
-use tokio_tungstenite::{accept_async, connect_async, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::tungstenite::{Error as WsError, Message, protocol::Role};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, accept_async, connect_async};
 
-use syncspin_core::framing::{split_binary, MAX_PLAINTEXT_LEN};
+use syncspin_core::framing::{MAX_PLAINTEXT_LEN, split_binary};
 use syncspin_core::messages::{
     ClientCommand, ClientHello, ClientState, ClientTime, Incoming, Metadata, NoiseHandshake,
     PairingActivation, ServerActivate, ServerHello, ServerPairFinalize, ServerState, ServerTime,
@@ -39,10 +39,10 @@ use syncspin_core::messages::{
 #[cfg(feature = "pairing-code")]
 use syncspin_core::noise::Suite;
 use syncspin_core::noise::{
-    psk_id_for, MAX_MESSAGE_LEN, NOISE_PARAMS, SENTINEL_PSK, SENTINEL_PSK_ID,
+    MAX_MESSAGE_LEN, NOISE_PARAMS, SENTINEL_PSK, SENTINEL_PSK_ID, psk_id_for,
 };
 #[cfg(feature = "pairing-code")]
-use syncspin_core::pairing::code::{commitment, DynamicCode};
+use syncspin_core::pairing::code::{DynamicCode, commitment};
 #[cfg(feature = "pairing-code")]
 use syncspin_core::pairing::pake;
 #[cfg(feature = "pairing-code")]
@@ -536,7 +536,7 @@ impl FakeServer {
         loop {
             match self.observation().await {
                 Some(Observation::TimeRequest(client_transmitted)) => {
-                    return Some(client_transmitted)
+                    return Some(client_transmitted);
                 }
                 Some(_) => continue,
                 None => return None,
@@ -615,7 +615,7 @@ impl FakeServer {
             match self.observation().await {
                 Some(Observation::RehandshakeMessage2) => return true,
                 Some(Observation::ClosedBeforeMessage2) | Some(Observation::Closed) | None => {
-                    return false
+                    return false;
                 }
                 Some(_) => continue,
             }
@@ -793,7 +793,7 @@ impl FakeServer {
             match self.observation().await {
                 Some(Observation::PairRetry) => return true,
                 Some(Observation::Closed) | Some(Observation::ClosedBeforeMessage2) | None => {
-                    return false
+                    return false;
                 }
                 Some(_) => continue,
             }
@@ -889,7 +889,7 @@ impl FakeServer {
             match self.observation().await {
                 Some(Observation::Goodbye(reason)) => return Some(reason),
                 Some(Observation::Closed) | Some(Observation::ClosedBeforeMessage2) | None => {
-                    return None
+                    return None;
                 }
                 Some(_) => continue,
             }

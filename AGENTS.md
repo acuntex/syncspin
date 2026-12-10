@@ -112,7 +112,7 @@ Code). Agents that work in it, and any other agent here:
   unification; `pairing-code`, `discovery` and `mdns` are off unless requested. `mdns-pair` has its
   own `mdns` feature, which forwards to the client and server ones and is off by default: the flow
   is built only with `--features mdns`.
-- **MSRV 1.85.** A dependency that demands more is pinned or replaced, not silently accepted; the
+- **MSRV 1.89.** A dependency that demands more is pinned or replaced, not silently accepted; the
   `msrv` CI job is the gate.
 - **Names and licence are fixed:** crates `syncspin-core`, `syncspin-client` and `syncspin-server`;
   licence `MIT OR Apache-2.0`. Renames break downstream consumers and the published crates.

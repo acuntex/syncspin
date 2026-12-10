@@ -76,11 +76,7 @@ fn reduce(field: [u8; 32]) -> [u8; 32] {
         difference[index] = value;
         borrow = u8::from(borrowed_a) | u8::from(borrowed_b);
     }
-    if borrow == 0 {
-        difference
-    } else {
-        field
-    }
+    if borrow == 0 { difference } else { field }
 }
 
 /// Returns `p - field` for `field <= p`, in the same little-endian encoding.

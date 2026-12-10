@@ -8,7 +8,7 @@ host supplies the server's frames; it does not turn into a music server.
 [![crates.io](https://img.shields.io/crates/v/syncspin-client.svg)](https://crates.io/crates/syncspin-client)
 [![docs.rs](https://docs.rs/syncspin-client/badge.svg)](https://docs.rs/syncspin-client)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#licence)
-[![MSRV](https://img.shields.io/badge/MSRV-1.85-blue)](https://github.com/acuntex/syncspin/blob/main/Cargo.toml)
+[![MSRV](https://img.shields.io/badge/MSRV-1.89-blue)](https://github.com/acuntex/syncspin/blob/main/Cargo.toml)
 
 ## Status
 
@@ -334,13 +334,13 @@ while let Some(event) = events.next().await {
 
 The client crate has cargo features for the roles it takes part in:
 
-| Feature      | Default | What it compiles in                                                                  |
-| ------------ | ------- | ------------------------------------------------------------------------------------ |
-| `player`     | on      | `Sink`, the playout queue, `connect`, the volume and mute controls and stream events |
-| `controller` | on      | the transport and seek controls and the group's controller state                     |
-| `metadata`   | on      | the now-playing track                                                                |
+| Feature      | Default | What it compiles in                                                                    |
+| ------------ | ------- | -------------------------------------------------------------------------------------- |
+| `player`     | on      | `Sink`, the playout queue, `connect`, the volume and mute controls and stream events   |
+| `controller` | on      | the transport and seek controls and the group's controller state                       |
+| `metadata`   | on      | the now-playing track                                                                  |
 | `artwork`    | off     | artwork images for the channels the host configures (`ClientConfig::artwork_channels`) |
-| `color`      | off     | the colors the server derives from the audio, delivered at their timestamp           |
+| `color`      | off     | the colors the server derives from the audio, delivered at their timestamp             |
 
 A consumer with `default-features = false` gets none of them and has to name the roles it wants; a
 build with no role at all has nothing to offer, so `connect_headless` and `advertise_headless` return
@@ -389,7 +389,7 @@ handbook.
 
 ## Requirements
 
-- **MSRV 1.85**, edition 2021.
+- **MSRV 1.89**, edition 2024.
 - On the ARMv7 / glibc 2.24 target build with
   `cargo zigbuild --target armv7-unknown-linux-gnueabihf`. `openssl` and `ring` are out: the crypto
   stack is `snow` — which resolves both cipher suites — `x25519-dalek`, `elligator2`, `subtle` and

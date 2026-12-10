@@ -12,9 +12,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use syncspin_client::{
-    clamp_volume, clamp_volume_with, connect, AudioFormat, AudioFrame, AudioMode, ClientConfig,
-    ClientHandle, ControlHandle, Event, EventStream, Identity, Sink, VolumePolicy,
-    DEFAULT_PAIRING_TIMEOUT,
+    AudioFormat, AudioFrame, AudioMode, ClientConfig, ClientHandle, ControlHandle,
+    DEFAULT_PAIRING_TIMEOUT, Event, EventStream, Identity, Sink, VolumePolicy, clamp_volume,
+    clamp_volume_with, connect,
 };
 use syncspin_core::messages::{
     ClientState, ControllerCommand, ControllerState, Incoming, PlayerCommand, ServerCommand,

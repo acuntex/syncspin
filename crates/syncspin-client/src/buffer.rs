@@ -110,7 +110,7 @@ impl BufferEstimator {
         if self.pinned || self.received < MIN_SAMPLES || self.received == self.last_evaluated {
             return None;
         }
-        if (self.received - MIN_SAMPLES) % STEP != 0 {
+        if !(self.received - MIN_SAMPLES).is_multiple_of(STEP) {
             return None;
         }
         self.last_evaluated = self.received;

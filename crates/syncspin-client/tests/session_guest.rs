@@ -12,19 +12,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{bail, Result};
-use base64::engine::general_purpose::STANDARD;
+use anyhow::{Result, bail};
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use syncspin_client::{
-    connect, connect_with_psks, AudioFormat, AudioFrame, ClientConfig, ClientHandle, Codec, Event,
-    EventStream, PlaybackState, PskCategory, Sink, StoredPsk, StreamEndReason, VolumePolicy,
-    DEFAULT_PAIRING_TIMEOUT, NORMAL_PLAYBACK_SPEED,
+    AudioFormat, AudioFrame, ClientConfig, ClientHandle, Codec, DEFAULT_PAIRING_TIMEOUT, Event,
+    EventStream, NORMAL_PLAYBACK_SPEED, PlaybackState, PskCategory, Sink, StoredPsk,
+    StreamEndReason, VolumePolicy, connect, connect_with_psks,
 };
 use syncspin_core::messages::{
     ClientState, ControllerCommand, ControllerState, GroupUpdate, Incoming, PairingActivation,
     PlayerCommand, Progress, ServerActivate, ServerCommand, ServerState,
 };
-use syncspin_core::noise::{psk_id_for, Identity, SENTINEL_PSK};
+use syncspin_core::noise::{Identity, SENTINEL_PSK, psk_id_for};
 
 use fake_server::{FakeServer, Observation, ServerOptions};
 
@@ -375,10 +375,10 @@ impl Sink for RecordingSink {
                 written,
             });
         // Recorded before the hold so the test can see the in-flight write on its own worker.
-        if self.hold_write == Some(self.writes) {
-            if let Some(gate) = &self.write_gate {
-                gate.wait();
-            }
+        if self.hold_write == Some(self.writes)
+            && let Some(gate) = &self.write_gate
+        {
+            gate.wait();
         }
         Ok(())
     }
@@ -396,10 +396,10 @@ impl Sink for RecordingSink {
         if self.fail_on_flush == Some(count) {
             bail!("the recording sink was told to fail flush {count}");
         }
-        if self.hold_flush == Some(count) {
-            if let Some(gate) = &self.gate {
-                gate.wait();
-            }
+        if self.hold_flush == Some(count)
+            && let Some(gate) = &self.gate
+        {
+            gate.wait();
         }
         Ok(())
     }

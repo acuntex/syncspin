@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    connect, ArtworkChannel, ArtworkSource, AudioFormat, AudioFrame, ClientConfig, Event,
-    EventStream, Identity, ImageFormat, Sink,
+    ArtworkChannel, ArtworkSource, AudioFormat, AudioFrame, ClientConfig, Event, EventStream,
+    Identity, ImageFormat, Sink, connect,
 };
 use syncspin_core::messages::ArtworkMessage;
 
@@ -111,9 +111,10 @@ async fn a_bare_player_end_leaves_artwork_alone() {
             .any(|e| matches!(e, Event::Artwork { image: None, .. })),
         "a pause must not clear artwork: {seen:?}"
     );
-    assert!(seen
-        .iter()
-        .any(|e| matches!(e, Event::Artwork { image: Some(_), .. })));
+    assert!(
+        seen.iter()
+            .any(|e| matches!(e, Event::Artwork { image: Some(_), .. }))
+    );
 }
 
 #[tokio::test]

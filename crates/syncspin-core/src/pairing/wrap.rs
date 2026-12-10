@@ -34,7 +34,7 @@
 //! The module is behind the `pairing-code` feature with [`pake`](super::pake): wrapping exists
 //! only for the code flows.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use sha2::{Digest, Sha256};
 use snow::params::CipherChoice;
 use snow::resolvers::{CryptoResolver, DefaultResolver};

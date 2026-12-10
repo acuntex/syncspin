@@ -246,7 +246,7 @@ fi
 add prettier "LOCAL ONLY: a pre-commit hook, not a CI job"
 if [ "$mode" = full ]; then
   if [ "$class_rust" = 1 ] || [ "$paths_state" = unknown ] || [ "$deny_changed" = 1 ]; then
-    add msrv "CI msrv: tests on Rust 1.85"
+    add msrv "CI msrv: tests on Rust 1.89"
     add deny "CI deny: licences, advisories, sources"
     add package "CI package: cargo package for syncspin-core"
   fi
@@ -260,7 +260,7 @@ elif [ "$mode" = commit ]; then
     add deny "licences, advisories, sources"
   fi
   if [ "$paths_state" = unknown ] || manifest_match '(^|/)Cargo\.(toml|lock)$'; then
-    add msrv "tests on Rust 1.85"
+    add msrv "tests on Rust 1.89"
   fi
 else
   # The deny policy is crate-wide: a changed policy file selects its step in the standard mode as
@@ -305,8 +305,8 @@ step_command() {
       fi
       ;;
     msrv)
-      printf 'RUSTUP_TOOLCHAIN=1.85.0 cargo test --workspace --locked'
-      printf ' && RUSTUP_TOOLCHAIN=1.85.0 cargo test --workspace --features pairing-code,storage-file --locked'
+      printf 'RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked'
+      printf ' && RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --features pairing-code,storage-file --locked'
       ;;
     deny) printf 'cargo deny check' ;;
     package) printf 'cargo package -p syncspin-core --locked' ;;
@@ -398,8 +398,8 @@ skip_reason() {
       fi
       ;;
     msrv)
-      if [[ "$(rustup toolchain list 2>/dev/null || true)" != *1.85.0* ]]; then
-        printf 'toolchain 1.85.0 not installed (rustup toolchain install 1.85.0)'
+      if [[ "$(rustup toolchain list 2>/dev/null || true)" != *1.89.0* ]]; then
+        printf 'toolchain 1.89.0 not installed (rustup toolchain install 1.89.0)'
       fi
       ;;
     deny)

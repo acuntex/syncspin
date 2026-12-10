@@ -45,15 +45,15 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 #[cfg(feature = "storage-file")]
 use syncspin_client::storage::{FileStorage, Storage};
-#[cfg(feature = "discovery")]
-use syncspin_client::{discover_reachable_endpoint, Discovery, Inbound, MdnsDiscovery};
 use syncspin_client::{
-    AudioMode, Client, ClientConfig, Event, Identity, VolumePolicy, DEFAULT_PAIRING_TIMEOUT,
-    MAX_PLAYER_NAME_LEN,
+    AudioMode, Client, ClientConfig, DEFAULT_PAIRING_TIMEOUT, Event, Identity, MAX_PLAYER_NAME_LEN,
+    VolumePolicy,
 };
+#[cfg(feature = "discovery")]
+use syncspin_client::{Discovery, Inbound, MdnsDiscovery, discover_reachable_endpoint};
 use tokio::signal;
 
 use crate::pipe_sink::PipeSink;
@@ -315,10 +315,9 @@ async fn run(options: Options) -> Result<()> {
                                 image.data.len(),
                                 image.format
                             );
-                            if let Some(dir) = &options.artwork_dir {
-                                if let Err(error) = save_artwork(dir, channel, &image) {
-                                    eprintln!("artwork not saved: {error:#}");
-                                }
+                            if let Some(dir) = &options.artwork_dir
+                                && let Err(error) = save_artwork(dir, channel, &image) {
+                                eprintln!("artwork not saved: {error:#}");
                             }
                         }
                         None => eprintln!("artwork channel={channel} cleared"),
@@ -576,17 +575,17 @@ where
                 artwork_dir = Some(PathBuf::from(take_value(flag, inline, &mut args)?))
             }
             #[cfg(not(feature = "artwork"))]
-            "--artwork" | "--artwork-max-bytes" | "--artwork-dir" => bail!(
-                "artwork needs the artwork feature: rebuild with --features artwork"
-            ),
+            "--artwork" | "--artwork-max-bytes" | "--artwork-dir" => {
+                bail!("artwork needs the artwork feature: rebuild with --features artwork")
+            }
             #[cfg(feature = "discovery")]
             "--advertise" => advertise = true,
             #[cfg(feature = "discovery")]
             "--discover" => discover = true,
             #[cfg(not(feature = "discovery"))]
-            "--advertise" | "--discover" => bail!(
-                "discovery needs the discovery feature: rebuild with --features discovery"
-            ),
+            "--advertise" | "--discover" => {
+                bail!("discovery needs the discovery feature: rebuild with --features discovery")
+            }
             #[cfg(feature = "storage-file")]
             "--pairing-store" => {
                 pairing_store = PathBuf::from(take_value(flag, inline, &mut args)?)

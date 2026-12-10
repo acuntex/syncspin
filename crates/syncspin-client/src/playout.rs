@@ -135,14 +135,14 @@ impl PlayoutQueue {
         let bytes = frame.bytes();
         let mut dropped = Vec::new();
 
-        if let Some(lateness) = now.checked_duration_since(due) {
-            if lateness >= self.late {
-                dropped.push(Dropped {
-                    late_by: lateness,
-                    count: 1,
-                });
-                return dropped;
-            }
+        if let Some(lateness) = now.checked_duration_since(due)
+            && lateness >= self.late
+        {
+            dropped.push(Dropped {
+                late_by: lateness,
+                count: 1,
+            });
+            return dropped;
         }
 
         // The oversize check comes before the drain: a frame that can never fit must not cost the
@@ -382,9 +382,11 @@ mod tests {
     fn an_oversize_chunk_is_dropped_alone() {
         let base = Instant::now();
         let mut queue = PlayoutQueue::new(chunk_bytes(40), LATE);
-        assert!(queue
-            .push_at(base, 1, base + Duration::from_millis(10), pcm_frame(40))
-            .is_empty());
+        assert!(
+            queue
+                .push_at(base, 1, base + Duration::from_millis(10), pcm_frame(40))
+                .is_empty()
+        );
 
         let dropped = queue.push_at(base, 2, base + Duration::from_millis(20), pcm_frame(41));
         assert_eq!(
@@ -409,14 +411,16 @@ mod tests {
         let capacity = 3 * chunk_bytes(10);
         let mut queue = PlayoutQueue::new(capacity, LATE);
         for (server_us, millis) in [(1, 10), (2, 20), (3, 30)] {
-            assert!(queue
-                .push_at(
-                    base,
-                    server_us,
-                    base + Duration::from_millis(millis),
-                    pcm_frame(10)
-                )
-                .is_empty());
+            assert!(
+                queue
+                    .push_at(
+                        base,
+                        server_us,
+                        base + Duration::from_millis(millis),
+                        pcm_frame(10)
+                    )
+                    .is_empty()
+            );
         }
 
         // The fourth frame fits only after the oldest one goes.
@@ -462,14 +466,16 @@ mod tests {
         let mut queue = new_queue();
         // The deadlines deliberately do not follow the server stamps: the cut is by stamp.
         for (server_us, millis) in [(10, 30), (20, 10), (30, 20)] {
-            assert!(queue
-                .push_at(
-                    base,
-                    server_us,
-                    base + Duration::from_millis(millis),
-                    pcm_frame(10)
-                )
-                .is_empty());
+            assert!(
+                queue
+                    .push_at(
+                        base,
+                        server_us,
+                        base + Duration::from_millis(millis),
+                        pcm_frame(10)
+                    )
+                    .is_empty()
+            );
         }
 
         assert_eq!(
@@ -492,9 +498,11 @@ mod tests {
         );
 
         let mut queue = new_queue();
-        assert!(queue
-            .push_at(base, 10, base + Duration::from_millis(10), pcm_frame(10))
-            .is_empty());
+        assert!(
+            queue
+                .push_at(base, 10, base + Duration::from_millis(10), pcm_frame(10))
+                .is_empty()
+        );
         assert_eq!(
             queue.discard_from(10),
             1,
@@ -510,14 +518,16 @@ mod tests {
         assert_eq!(queue.clear(), 0, "an empty queue clears nothing");
 
         for (server_us, millis) in [(1, 10), (2, 20), (3, 30)] {
-            assert!(queue
-                .push_at(
-                    base,
-                    server_us,
-                    base + Duration::from_millis(millis),
-                    pcm_frame(4)
-                )
-                .is_empty());
+            assert!(
+                queue
+                    .push_at(
+                        base,
+                        server_us,
+                        base + Duration::from_millis(millis),
+                        pcm_frame(4)
+                    )
+                    .is_empty()
+            );
         }
         assert_eq!(queue.clear(), 3);
         assert!(queue.is_empty());
@@ -530,14 +540,16 @@ mod tests {
         let base = Instant::now();
         let mut queue = new_queue();
         for (server_us, seconds) in [(1_000, 1), (2_000, 2)] {
-            assert!(queue
-                .push_at(
-                    base,
-                    server_us,
-                    base + Duration::from_secs(seconds),
-                    pcm_frame(2)
-                )
-                .is_empty());
+            assert!(
+                queue
+                    .push_at(
+                        base,
+                        server_us,
+                        base + Duration::from_secs(seconds),
+                        pcm_frame(2)
+                    )
+                    .is_empty()
+            );
         }
         let before = queue.len_bytes();
 

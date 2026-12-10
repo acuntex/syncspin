@@ -13,19 +13,19 @@
 
 use std::collections::BTreeSet;
 use std::future::pending;
-#[cfg(feature = "pairing-code")]
-use std::sync::atomic::AtomicU32;
+use std::sync::Arc;
 #[cfg(feature = "player")]
 use std::sync::atomic::AtomicU8;
+#[cfg(feature = "pairing-code")]
+use std::sync::atomic::AtomicU32;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
+use base64::Engine as _;
 #[cfg(feature = "player")]
 use base64::engine::general_purpose::STANDARD;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine as _;
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::net::TcpStream;
@@ -37,20 +37,20 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use syncspin_core::clock::{ClockFilter, TimeSample};
 use syncspin_core::framing::{
-    encode_binary, Reassembler, BINARY_MESSAGE_ID_JSON, MAX_REASSEMBLED_LEN,
+    BINARY_MESSAGE_ID_JSON, MAX_REASSEMBLED_LEN, Reassembler, encode_binary,
 };
 #[cfg(feature = "player")]
 use syncspin_core::messages::{
-    AudioChunkHeader, PlayerState, PlayerSupport, ServerCommand, StreamClear, StreamStart,
-    SupportedFormat, AUDIO_CHUNK_ID,
+    AUDIO_CHUNK_ID, AudioChunkHeader, PlayerState, PlayerSupport, ServerCommand, StreamClear,
+    StreamStart, SupportedFormat,
 };
 #[cfg(feature = "controller")]
 use syncspin_core::messages::{ClientCommand, ControllerCommand};
 use syncspin_core::messages::{
     ClientGoodbye, ClientHello, ClientInit, ClientPairFinalize, ClientPairInit, ClientState,
-    ClientTime, DeviceInfo, GroupUpdate, Incoming, NoiseHandshake, PairAbort, PairingActivation,
-    PairingPskMethod, ServerActivate, ServerState, ServerTime, SupportedPairMethods,
-    UnpairedAccess, NOISE_SUITE, PROTOCOL_VERSION,
+    ClientTime, DeviceInfo, GroupUpdate, Incoming, NOISE_SUITE, NoiseHandshake, PROTOCOL_VERSION,
+    PairAbort, PairingActivation, PairingPskMethod, ServerActivate, ServerState, ServerTime,
+    SupportedPairMethods, UnpairedAccess,
 };
 #[cfg(feature = "pairing-code")]
 use syncspin_core::messages::{
@@ -59,7 +59,7 @@ use syncspin_core::messages::{
     StaticPairingCodeMethod,
 };
 use syncspin_core::noise::{
-    psk_id_for, Responder, TransportState as NoiseTransport, SENTINEL_PSK, SENTINEL_PSK_ID,
+    Responder, SENTINEL_PSK, SENTINEL_PSK_ID, TransportState as NoiseTransport, psk_id_for,
 };
 #[cfg(feature = "pairing-code")]
 use syncspin_core::pairing::pake::TAG_LEN;
@@ -68,30 +68,26 @@ use syncspin_core::pairing::pake::TAG_LEN;
 use crate::buffer::{BufferEstimator, PLAUSIBLE_US, WARMUP};
 #[cfg(feature = "color")]
 use crate::client::ColorScheme;
-#[cfg(feature = "player")]
-use crate::client::{check_reported_level, clamp_volume_with, StreamEndReason};
 use crate::client::{
     ControlAction, ControlRequest, Event, GoodbyeReason, PairingFailure, PairingRequiredReason,
     PlaybackState,
 };
 #[cfg(feature = "metadata")]
-use crate::client::{TrackProgress, NORMAL_PLAYBACK_SPEED};
+use crate::client::{NORMAL_PLAYBACK_SPEED, TrackProgress};
+#[cfg(feature = "player")]
+use crate::client::{StreamEndReason, check_reported_level, clamp_volume_with};
 #[cfg(feature = "player")]
 use crate::config::AudioMode;
 #[cfg(feature = "pairing-code")]
 use crate::config::CodeFormat;
 use crate::config::{ClientConfig, PskCategory, StoredPsk};
+use crate::pairing::{Candidates, METHOD_PAIRING_PSK, MatchedPsk, PairingAttempt, PairingPsk};
 #[cfg(feature = "pairing-code")]
 use crate::pairing::{
-    pake_sid, TagOutcome, METHOD_DYNAMIC_PAIRING_CODE, METHOD_STATIC_PAIRING_CODE,
+    METHOD_DYNAMIC_PAIRING_CODE, METHOD_STATIC_PAIRING_CODE, TagOutcome, pake_sid,
 };
-use crate::pairing::{Candidates, MatchedPsk, PairingAttempt, PairingPsk, METHOD_PAIRING_PSK};
 #[cfg(feature = "player")]
-use crate::playout::{Dropped, OwnedFrame, PlayoutQueue, BUFFER_CAPACITY};
-#[cfg(feature = "artwork")]
-use crate::roles::artwork::{Artwork, Change};
-#[cfg(any(feature = "metadata", feature = "color"))]
-use crate::roles::sched::Pending;
+use crate::playout::{BUFFER_CAPACITY, Dropped, OwnedFrame, PlayoutQueue};
 #[cfg(feature = "color")]
 use crate::roles::COLOR_ROLE;
 #[cfg(feature = "controller")]
@@ -100,9 +96,13 @@ use crate::roles::CONTROLLER_ROLE;
 use crate::roles::METADATA_ROLE;
 #[cfg(feature = "player")]
 use crate::roles::PLAYER_ROLE;
-use crate::roles::{role_changes, supported_roles, Offer};
+#[cfg(feature = "artwork")]
+use crate::roles::artwork::{Artwork, Change};
+#[cfg(any(feature = "metadata", feature = "color"))]
+use crate::roles::sched::Pending;
 #[cfg(feature = "artwork")]
 use crate::roles::{ARTWORK_ROLE, ARTWORK_STREAM_ROLE};
+use crate::roles::{Offer, role_changes, supported_roles};
 #[cfg(feature = "player")]
 use crate::sink::{AudioFormat, AudioFrame, Codec, Sink};
 use crate::storage::persist_pairing;
@@ -347,7 +347,7 @@ impl Transport {
             }
             match message {
                 Some(Message::Text(text)) => {
-                    return Ok(SocketMessage::Text(text.as_str().to_owned()))
+                    return Ok(SocketMessage::Text(text.as_str().to_owned()));
                 }
                 Some(Message::Binary(bytes)) => return Ok(SocketMessage::Binary(bytes)),
                 Some(Message::Ping(payload)) => {
@@ -2609,14 +2609,14 @@ impl Session<'_> {
         let write_at = due
             .checked_sub(self.pre_port_delay)
             .unwrap_or_else(Instant::now);
-        if let Some(late) = Instant::now().checked_duration_since(write_at) {
-            if late >= LATE_TOLERANCE {
-                self.record_drops(&[Dropped {
-                    late_by: late,
-                    count: 1,
-                }]);
-                return;
-            }
+        if let Some(late) = Instant::now().checked_duration_since(write_at)
+            && late >= LATE_TOLERANCE
+        {
+            self.record_drops(&[Dropped {
+                late_by: late,
+                count: 1,
+            }]);
+            return;
         }
         let dropped = self.queue.push(server_us, due, frame);
         self.record_drops(&dropped);
@@ -2646,14 +2646,14 @@ impl Session<'_> {
             // Read the clock per frame: a blocking `Sink::write` may hold the loop past this
             // frame's write time, and a value read before the batch would call it on time.
             let now = Instant::now();
-            if let Some(late) = now.checked_duration_since(write_at) {
-                if late >= LATE_TOLERANCE {
-                    dropped.push(Dropped {
-                        late_by: late,
-                        count: 1,
-                    });
-                    continue;
-                }
+            if let Some(late) = now.checked_duration_since(write_at)
+                && late >= LATE_TOLERANCE
+            {
+                dropped.push(Dropped {
+                    late_by: late,
+                    count: 1,
+                });
+                continue;
             }
             self.write_sink(queued.frame.as_frame(), queued.due)?;
         }
@@ -3200,29 +3200,29 @@ impl Session<'_> {
     )]
     fn handle_state(&mut self, state: ServerState) {
         #[cfg(feature = "metadata")]
-        if self.role_active(METADATA_ROLE) {
-            if let Some(metadata) = state.metadata {
-                self.offer_track(metadata);
-            }
+        if self.role_active(METADATA_ROLE)
+            && let Some(metadata) = state.metadata
+        {
+            self.offer_track(metadata);
         }
         #[cfg(feature = "color")]
-        if self.role_active(COLOR_ROLE) {
-            if let Some(color) = state.color {
-                self.offer_color(color);
-            }
+        if self.role_active(COLOR_ROLE)
+            && let Some(color) = state.color
+        {
+            self.offer_color(color);
         }
         #[cfg(feature = "controller")]
-        if self.role_active(CONTROLLER_ROLE) {
-            if let Some(controller) = state.controller {
-                self.controller_commands = Some(controller.supported_commands.clone());
-                self.playback.supported_commands = controller.supported_commands;
-                self.playback.volume = controller.volume;
-                self.playback.muted = controller.muted;
-                self.playback.seek_max_ms = controller.seek_max_ms;
-                self.playback.repeat = controller.repeat;
-                self.playback.shuffle = controller.shuffle;
-                self.emit(Event::State(self.playback.clone()));
-            }
+        if self.role_active(CONTROLLER_ROLE)
+            && let Some(controller) = state.controller
+        {
+            self.controller_commands = Some(controller.supported_commands.clone());
+            self.playback.supported_commands = controller.supported_commands;
+            self.playback.volume = controller.volume;
+            self.playback.muted = controller.muted;
+            self.playback.seek_max_ms = controller.seek_max_ms;
+            self.playback.repeat = controller.repeat;
+            self.playback.shuffle = controller.shuffle;
+            self.emit(Event::State(self.playback.clone()));
         }
     }
 
@@ -3502,10 +3502,10 @@ impl Session<'_> {
         if !self.role_active(CONTROLLER_ROLE) {
             bail!("the server did not activate {CONTROLLER_ROLE}");
         }
-        if let Some(commands) = &self.controller_commands {
-            if !commands.iter().any(|supported| supported == command) {
-                bail!("the server does not accept the command {command:?}");
-            }
+        if let Some(commands) = &self.controller_commands
+            && !commands.iter().any(|supported| supported == command)
+        {
+            bail!("the server does not accept the command {command:?}");
         }
         Ok(())
     }
@@ -3792,12 +3792,12 @@ async fn handshake(
         Some(Incoming::ServerInit(server_init)) => server_init,
         // The server refused `client/init` and named why; it closes the connection next.
         Some(Incoming::ServerError(error)) => {
-            return Err(HandshakeError::ServerRejected(error.reason))
+            return Err(HandshakeError::ServerRejected(error.reason));
         }
         _ => {
             return Err(HandshakeError::Failed(anyhow!(
                 "expected a cleartext server/init"
-            )))
+            )));
         }
     };
     if server_init.version != PROTOCOL_VERSION {
@@ -3817,7 +3817,7 @@ async fn handshake(
         _ => {
             return Err(HandshakeError::Failed(anyhow!(
                 "expected noise/handshake message 1"
-            )))
+            )));
         }
     };
 
@@ -3848,7 +3848,7 @@ async fn handshake(
         _ => {
             return Err(HandshakeError::Failed(anyhow!(
                 "expected an encrypted server/hello after the Noise handshake"
-            )))
+            )));
         }
     }
 
@@ -3864,7 +3864,7 @@ async fn handshake(
         _ => {
             return Err(HandshakeError::Failed(anyhow!(
                 "expected an encrypted server/activate after client/hello"
-            )))
+            )));
         }
     };
     // The first activation of a connection must carry the roles. If it does not, the previous
@@ -4054,7 +4054,7 @@ async fn read_encrypted_json(
                     None => bail!("empty Noise plaintext is a protocol error"),
                     Some(&BINARY_MESSAGE_ID_JSON) => {
                         return String::from_utf8(plaintext[1..].to_vec())
-                            .context("decrypted JSON is not valid UTF-8")
+                            .context("decrypted JSON is not valid UTF-8");
                     }
                     Some(_) => continue,
                 }
@@ -4464,16 +4464,15 @@ fn select_psk(
             credential_mismatch: false,
         });
     }
-    if metadata.category == PskCategory::Pairing {
-        if let Some(pairing) = candidates.pairing() {
-            if psk_id_for(&pairing) == metadata.psk_id {
-                return Ok(Selected {
-                    psk: pairing,
-                    matched: MatchedPsk::PairingPsk,
-                    credential_mismatch: false,
-                });
-            }
-        }
+    if metadata.category == PskCategory::Pairing
+        && let Some(pairing) = candidates.pairing()
+        && psk_id_for(&pairing) == metadata.psk_id
+    {
+        return Ok(Selected {
+            psk: pairing,
+            matched: MatchedPsk::PairingPsk,
+            credential_mismatch: false,
+        });
     }
     let matched = candidates.records().iter().find(|candidate| {
         candidate.category == metadata.category && psk_id_for(&candidate.psk) == metadata.psk_id
