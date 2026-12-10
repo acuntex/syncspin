@@ -12,8 +12,9 @@
 /identity.key
 /identity.json
 
-# Code factory: run artifacts, per-machine Claude Code settings and personal Claude Code notes.
+# Local run data, plans and notes, per-machine Claude Code settings and personal notes.
 /.factory/
+/docs/superpowers/
 /.claude/settings.local.json
 CLAUDE.local.md
 
@@ -27,3 +28,12 @@ CLAUDE.local.md
 # proptest writes a sibling regression file when a property test fails. Ignored everywhere so that
 # a transient failure does not produce an untracked file in the working tree.
 **/*.proptest-regressions
+
+# Dev tools (formatting and Git hooks).
+node_modules/
+
+# Environment files and certificates never enter this public repository.
+.env
+.env.*
+!.env.example
+*.pem

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 690" width="800" height="690" role="img">
+<title>Review loop</title>
+<desc>Flowchart of the review loop: rounds with a fresh reviewer, triage, fixes, the new-round decision and the stops.</desc>
+<style>
+.bg{fill:#ffffff}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;dominant-baseline:central}
+.th{font-size:14px;font-weight:600}
+.ts{font-size:12px}
+.lb{font-size:11.5px;fill:#444441}
+.st{text-anchor:start}
+.en{text-anchor:end}
+.arr{stroke:#5f5e5a;stroke-width:1.2;fill:none}
+.gray rect{fill:#f1efe8;stroke:#5f5e5a}.gray text{fill:#2c2c2a}
+.purple rect{fill:#eeedfe;stroke:#534ab7}.purple text{fill:#3c3489}
+.teal rect{fill:#e1f5ee;stroke:#0f6e56}.teal text{fill:#085041}
+.coral rect{fill:#faece7;stroke:#993c1d}.coral text{fill:#712b13}
+.amber polygon{fill:#faeeda;stroke:#854f0b}.amber text{fill:#633806}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#5f5e5a"/></marker></defs>
+<rect class="bg" width="800" height="690" rx="12"/>
+
+<g class="gray"><rect x="265" y="23" width="230" height="34" rx="17"/><text class="th" x="380" y="40">Change complete, checks run</text></g>
+<line class="arr" x1="380" y1="57" x2="380" y2="92" marker-end="url(#a)"/>
+<g class="purple"><rect x="250" y="95" width="260" height="40" rx="8"/><text class="th" x="380" y="115">Round n: fresh reviewer</text></g>
+<line class="arr" x1="380" y1="135" x2="380" y2="170" marker-end="url(#a)"/>
+<g class="purple"><rect x="200" y="173" width="360" height="64" rx="8"/><text class="th" x="380" y="190">Triage</text><text class="ts" x="380" y="208">fix blocker, must, cheap should, small minor and nit;</text><text class="ts" x="380" y="224">larger ones become issues or are dropped</text></g>
+<line class="arr" x1="380" y1="237" x2="380" y2="272" marker-end="url(#a)"/>
+
+<g class="amber"><polygon points="215,315 380,273 545,315 380,357"/><text class="th" x="380" y="307">Findings falling,</text><text class="th" x="380" y="324">no new must in same area?</text></g>
+<line class="arr" x1="545" y1="315" x2="567" y2="315" marker-end="url(#a)"/>
+<text class="lb" x="556" y="303">no</text>
+<g class="coral"><rect x="570" y="295" width="180" height="40" rx="8"/><text class="th" x="660" y="315">Stop: the user decides</text></g>
+
+<line class="arr" x1="380" y1="357" x2="380" y2="389" marker-end="url(#a)"/>
+<text class="lb st" x="388" y="372">yes</text>
+<g class="purple"><rect x="320" y="392" width="120" height="36" rx="8"/><text class="th" x="380" y="410">Fix</text></g>
+<line class="arr" x1="380" y1="428" x2="380" y2="465" marker-end="url(#a)"/>
+
+<g class="amber"><polygon points="240,510 380,468 520,510 380,552"/><text class="th" x="380" y="502">Did a fix change behaviour,</text><text class="th" x="380" y="519">logic, tests or meaning?</text></g>
+<line class="arr" x1="380" y1="552" x2="380" y2="592" marker-end="url(#a)"/>
+<text class="lb st" x="388" y="572">no</text>
+<g class="teal"><rect x="260" y="595" width="240" height="40" rx="8"/><text class="th" x="380" y="615">Done: user's yes, commit or push</text></g>
+
+<line class="arr" x1="520" y1="510" x2="567" y2="510" marker-end="url(#a)"/>
+<text class="lb" x="543" y="498">yes</text>
+<g class="amber"><polygon points="570,510 660,476 750,510 660,544"/><text class="th" x="660" y="502">Fewer than</text><text class="th" x="660" y="519">3 rounds?</text></g>
+<path class="arr" d="M750 510 H775 V115 H513" marker-end="url(#a)"/>
+<text class="lb en" x="769" y="420">yes</text>
+<line class="arr" x1="660" y1="476" x2="660" y2="338" marker-end="url(#a)"/>
+<text class="lb st" x="668" y="410">no</text>
+
+<text class="lb st" x="20" y="665">Issue texts go through the same loop, with the issue text in place of the diff.</text>
+</svg>

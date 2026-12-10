@@ -1,6 +1,5 @@
 name: Feature request
 description: A capability the crates should gain
-title: "[feature] "
 labels: ["enhancement"]
 body:
   - type: textarea

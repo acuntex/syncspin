@@ -33,7 +33,7 @@ trim = true
 
 [git]
 conventional_commits = true
-# Conventional Commits are a hard rule in AGENTS.md, so an unconventional
+# Conventional Commits are a rule in AGENTS.md, so an unconventional
 # subject is a mistake, not changelog material.
 filter_unconventional = true
 split_commits = false

@@ -1,0 +1,11 @@
+{
+  "name": "syncspin-dev-tools",
+  "private": true,
+  "description": "Dev tooling only (formatting and Git hooks); never shipped.",
+  "packageManager": "pnpm@12.28.0",
+  "devDependencies": {
+    "editorconfig-checker": "7.0.0",
+    "lefthook": "2.3.2",
+    "prettier": "3.10.2"
+  }
+}

@@ -1,0 +1,37 @@
+# Default: auto-detect text files and normalise to LF in the repository
+* text=auto eol=lf
+
+# Git meta
+.gitattributes  text eol=lf
+.gitignore      text eol=lf
+.editorconfig   text eol=lf
+
+# Configuration / markup
+*.toml          text eol=lf
+*.yaml          text eol=lf
+*.yml           text eol=lf
+*.json          text eol=lf
+*.json5         text eol=lf
+*.env           text eol=lf
+*.ini           text eol=lf
+*.conf          text eol=lf
+
+# Scripts
+*.sh            text eol=lf
+
+# Documentation
+*.md            text eol=lf
+*.txt           text eol=lf
+
+# Binary - never attempt line-ending conversion
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.pdf           binary
+*.p12           binary
+*.pfx           binary
+*.der           binary
+*.crt           binary
+*.key           binary

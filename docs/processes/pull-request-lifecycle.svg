@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 450" width="1060" height="450" role="img">
+<title>Pull request lifecycle</title>
+<desc>States of a pull request from the reviewed local state through draft, CI, ready and merge to the clean-up.</desc>
+<style>
+.bg{fill:#ffffff}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;dominant-baseline:central}
+.th{font-size:14px;font-weight:600}
+.ts{font-size:12px}
+.lb{font-size:11.5px;fill:#444441}
+.st{text-anchor:start}
+.en{text-anchor:end}
+.arr{stroke:#5f5e5a;stroke-width:1.2;fill:none}
+.gray rect{fill:#f1efe8;stroke:#5f5e5a}.gray text{fill:#2c2c2a}
+.purple rect{fill:#eeedfe;stroke:#534ab7}.purple text{fill:#3c3489}
+.teal rect{fill:#e1f5ee;stroke:#0f6e56}.teal text{fill:#085041}
+.coral rect{fill:#faece7;stroke:#993c1d}.coral text{fill:#712b13}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#5f5e5a"/></marker></defs>
+<rect class="bg" width="1060" height="450" rx="12"/>
+
+<g class="gray"><rect x="25" y="54" width="170" height="52" rx="8"/><text class="th" x="110" y="71">Reviewed local state</text><text class="ts" x="110" y="89">review loop done, user's yes</text></g>
+<g class="purple"><rect x="295" y="54" width="170" height="52" rx="8"/><text class="th" x="380" y="71">Draft</text><text class="ts" x="380" y="89">CI running</text></g>
+<g class="purple"><rect x="565" y="54" width="170" height="52" rx="8"/><text class="th" x="650" y="71">Draft</text><text class="ts" x="650" y="89">CI green</text></g>
+<g class="purple"><rect x="815" y="54" width="170" height="52" rx="8"/><text class="th" x="900" y="71">Ready</text><text class="ts" x="900" y="89">maintainer reviews</text></g>
+<g class="purple"><rect x="175" y="204" width="170" height="52" rx="8"/><text class="th" x="260" y="230">CI failed</text></g>
+<g class="purple"><rect x="395" y="204" width="170" height="52" rx="8"/><text class="th" x="480" y="221">CI hanging</text><text class="ts" x="480" y="239">pending, no runner, infra</text></g>
+<g class="coral"><rect x="395" y="344" width="170" height="52" rx="8"/><text class="th" x="480" y="361">Stopped</text><text class="ts" x="480" y="379">the user decides</text></g>
+<g class="teal"><rect x="845" y="204" width="170" height="52" rx="8"/><text class="th" x="930" y="221">Merged</text><text class="ts" x="930" y="239">squash, by the maintainer</text></g>
+<g class="teal"><rect x="855" y="330" width="190" height="80" rx="8"/><text class="th" x="950" y="347">Clean-up</text><text class="ts" x="950" y="364">in /propose-feature:</text><text class="ts" x="950" y="380">update main,</text><text class="ts" x="950" y="396">delete the local branch</text></g>
+
+<line class="arr" x1="195" y1="80" x2="292" y2="80" marker-end="url(#a)"/>
+<text class="lb" x="244" y="60">push,</text>
+<text class="lb" x="244" y="72">draft PR</text>
+
+<line class="arr" x1="465" y1="80" x2="562" y2="80" marker-end="url(#a)"/>
+<text class="lb" x="514" y="69">green</text>
+
+<line class="arr" x1="735" y1="80" x2="812" y2="80" marker-end="url(#a)"/>
+<text class="lb" x="774" y="69">user's yes</text>
+
+<path class="arr" d="M350 54 V32 H410 V51" marker-end="url(#a)"/>
+<text class="lb" x="380" y="20">secret: stop, tell the user</text>
+<path class="arr" d="M870 54 V32 H930 V51" marker-end="url(#a)"/>
+<text class="lb" x="910" y="20">change requests: new commits</text>
+
+<line class="arr" x1="330" y1="106" x2="270" y2="201" marker-end="url(#a)"/>
+<text class="lb en" x="292" y="148">failed</text>
+<line class="arr" x1="310" y1="204" x2="370" y2="109" marker-end="url(#a)"/>
+<text class="lb st" x="346" y="168">new commit,</text>
+<text class="lb st" x="346" y="181">push again</text>
+
+<line class="arr" x1="455" y1="106" x2="478" y2="201" marker-end="url(#a)"/>
+
+<path class="arr" d="M650 106 V140 H405 V109" marker-end="url(#a)"/>
+<text class="lb" x="600" y="153">no: ask what is missing, change, review loop</text>
+
+<path class="arr" d="M260 256 V370 H392" marker-end="url(#a)"/>
+<text class="lb st" x="268" y="296">fix needs a review round,</text>
+<text class="lb st" x="268" y="309">none left</text>
+
+<line class="arr" x1="480" y1="256" x2="480" y2="341" marker-end="url(#a)"/>
+<text class="lb st" x="488" y="298">stop and ask</text>
+
+<line class="arr" x1="930" y1="106" x2="930" y2="201" marker-end="url(#a)"/>
+<text class="lb st" x="938" y="150">merges</text>
+
+<path class="arr" d="M830 106 V370 H568" marker-end="url(#a)"/>
+<text class="lb" x="700" y="358">committed secret: tell the user</text>
+
+<line class="arr" x1="930" y1="256" x2="930" y2="327" marker-end="url(#a)"/>
+
+<text class="lb st" x="20" y="430">The agent never merges, approves or pushes to main.</text>
+</svg>

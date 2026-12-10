@@ -57,20 +57,16 @@ jobs:
       # set (see the script). The `test` job runs the matching tests and docs.
       - name: cargo clippy (role feature sets)
         run: scripts/check-roles.sh lint
-      # Every tracked shell script, including the extension-less hooks under `.githooks/`. The
-      # runner image may not ship shellcheck, so it is installed on demand; `-r` keeps the step
-      # green while no file matches.
+      # Every tracked shell script. The runner image may not ship shellcheck, so it is installed on
+      # demand; `-r` keeps the step green while no file matches.
       - name: shellcheck
         run: |
           command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
-          git ls-files -z '*.sh' '.githooks/*' | xargs -0 -r shellcheck
-      # The gate and hook tests: stub CLIs and a generated fixture workspace, no network, no model.
-      - name: factory tests
-        run: scripts/test-factory.sh
-      # The agent files for OpenCode and Claude Code are generated from docs/factory/; a source
-      # change without the regenerated files fails here.
-      - name: factory agents are up to date
-        run: scripts/factory-sync.sh --check
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      # The agent hooks and the commit message check. Their tests use stubs, so they need only Bash
+      # and the runner's Node.
+      - name: hook tests
+        run: for t in tests/hooks/*.sh; do bash "$t" || exit 1; done
 
   test:
     name: test
