@@ -76,6 +76,14 @@ out=$(WSL_DISTRO_NAME=Ubuntu PATH="$tmp/no-node" "$bash_bin" "$hook")
 case "$out" in *"nodejs"*"nvm"*) r=0 ;; *) r=1 ;; esac
 check "WSL hint names nodejs and nvm" "$r"
 
+# 4b. The winget hint is for Windows only.
+out=$(WSL_DISTRO_NAME='' OSTYPE=linux-gnu PATH="$tmp/no-node" "$bash_bin" "$hook")
+case "$out" in *"winget"*) r=1 ;; *"package manager"*) r=0 ;; *) r=1 ;; esac
+check "Linux hint names the package manager, not winget" "$r"
+out=$(WSL_DISTRO_NAME='' OSTYPE=msys PATH="$tmp/no-node" "$bash_bin" "$hook")
+case "$out" in *"winget"*) r=0 ;; *) r=1 ;; esac
+check "Windows hint names winget" "$r"
+
 # 5. pnpm that is on the PATH but does not run (for example a leftover corepack shim) counts as missing.
 stub_dir "$tmp/broken-pnpm" git node cargo gh shellcheck gitleaks
 printf '#!/bin/sh\nexit 1\n' > "$tmp/broken-pnpm/pnpm"; chmod +x "$tmp/broken-pnpm/pnpm"

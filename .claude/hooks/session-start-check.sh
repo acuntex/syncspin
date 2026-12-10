@@ -38,8 +38,10 @@ summary=""
 if [ -n "$missing" ]; then
   if [ -n "${WSL_DISTRO_NAME:-}" ]; then
     hint="In WSL install with apt (Node.js is the package nodejs; Ubuntu's version can be old, then use nvm)."
-  else
+  elif [[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]]; then
     hint="On Windows install with winget or scoop."
+  else
+    hint="Install with the system package manager."
   fi
   case "$missing" in
     *" pnpm"*) hint="$hint Install pnpm with npm install -g --allow-scripts=pnpm pnpm (no pipe-to-shell installer); remove an old corepack shim (pnpm, pnpm.CMD) in the Node folder if pnpm still does not run." ;;
