@@ -225,6 +225,14 @@ run taught that the checklist below did not know:
   [`spec-deviations.md`](spec-deviations.md). Before that tolerance existed, every session against this
   server closed and retried.
 
+**Performed 2026-12-10** at commit 6c3ed19 with a consumer build that replaces the sink, against a
+Music Assistant 2.11.0 development build (`2.11.0.dev2026111303`), with the identity the server
+already knew. Held: the encrypted connection, playback without audible gaps (judged by ear), track
+metadata across a track change, pause, resume, seek and next track, and a volume command: a request
+from 15 to 100 was applied as 40 by the client's volume policy, and further steps reached 100. After
+a server restart during playback the client retried, reconnected and played again on request. Not
+run: two clients in sync, pairing, and the keepalive check.
+
 ### What to start
 
 1. A Music Assistant server with the **Sendspin provider** enabled — the server side of the protocol.
@@ -554,11 +562,16 @@ nothing answers.
    finds, so a LAN with several players exercises the first one only. Neither example keeps state,
    and the player's working directory still gets an identity and pairing store.
 
-## Manual Music Assistant check for metadata, artwork and color (not yet performed)
+## Manual Music Assistant check for metadata, artwork and color (partly performed)
 
 The scheduled metadata delivery, `Event::TrackCleared`, the artwork transfer and the color delivery
 are covered by the fake-server suites only. The role files were read from the specification at the
 commit named in `docs/spec-deviations.md`, and the behaviour of Music Assistant's artwork and color
-senders (which legacy forms it may still use) is unverified. Nothing in this series was run against a live Music Assistant server.
+senders (which legacy forms it may still use) is unverified.
+
+**Partly performed 2026-12-10** at commit 6c3ed19 against the server above: title and artist, a
+640×640 JPEG over the artwork role and the color palette arrived and changed with the track. Not
+compared: the moment of `Event::Track` with the audible change, with a scheduled update pending.
+
 A manual run has to connect a client with the metadata, artwork and color roles, change tracks with a scheduled update
 pending and compare the moment of `Event::Track` with the audible change. It has not been done.
