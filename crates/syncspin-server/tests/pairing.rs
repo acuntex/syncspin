@@ -1619,10 +1619,10 @@ async fn accept_rehandshake(
     Ok(())
 }
 
-/// Reads the promotion's `noise/handshake` and answers message 2 under `sealed_with`.
+/// Reads a re-handshake's `noise/handshake` and answers message 2 under `sealed_with`.
 ///
-/// The announcement is checked first: the server promotes the connection to `announced`, under the
-/// long-term category. The caller then sees what the server does with a message 2 that does not
+/// The announcement is checked first: the server re-keys the connection to `announced`, under
+/// `category`. The caller then sees what the server does with a message 2 that does not
 /// authenticate against that key: the re-handshake has no Sentinel fallback, so the connection ends.
 #[cfg(feature = "pairing-code")]
 async fn reject_rehandshake(
@@ -1630,6 +1630,7 @@ async fn reject_rehandshake(
     server_public: [u8; 32],
     announced: [u8; 32],
     sealed_with: &[u8; 32],
+    category: &str,
 ) -> Result<()> {
     let previous = *client
         .noise
@@ -1655,9 +1656,9 @@ async fn reject_rehandshake(
     assert_eq!(
         announcement["psk_id"].as_str(),
         Some(psk_id_for(&announced).as_str()),
-        "the server promotes the connection to the record it stored"
+        "the server announces the expected key"
     );
-    assert_eq!(announcement["psk_category"].as_str(), Some("lt"));
+    assert_eq!(announcement["psk_category"].as_str(), Some(category));
     responder.set_psk(sealed_with)?;
     let message_2 = Incoming::NoiseHandshake(NoiseHandshake {
         data: URL_SAFE_NO_PAD.encode(responder.write_message()?),
@@ -1953,7 +1954,14 @@ async fn a_rehandshake_miss_does_not_fall_back_to_the_sentinel() -> Result<()> {
         Some(psk),
         "the server stored the record before it promoted the connection"
     );
-    reject_rehandshake(&mut client, server_identity.public, psk, &SENTINEL_PSK).await?;
+    reject_rehandshake(
+        &mut client,
+        server_identity.public,
+        psk,
+        &SENTINEL_PSK,
+        "lt",
+    )
+    .await?;
     client.expect_closed().await?;
     assert_eq!(
         store.record_for(&client_id).map(|record| record.psk),
@@ -3115,10 +3123,9 @@ async fn a_play_during_a_code_attempt_is_held() -> Result<()> {
     Ok(())
 }
 
-/// A paired, playing client that offers the static code, moved back to the Sentinel key by
-/// `start_pairing`.
+/// A paired, playing client that offers the static code.
 #[cfg(feature = "pairing-code")]
-async fn code_attempt_on_a_paired_client() -> Result<(
+async fn playing_paired_client_with_a_code() -> Result<(
     ServerHandle,
     [u8; 32],
     FakeClient,
@@ -3149,6 +3156,20 @@ async fn code_attempt_on_a_paired_client() -> Result<(
     };
     tokio::try_join!(server.pair(&token), first_pairing)?;
 
+    Ok((server, server_public, client, client_id, writer))
+}
+
+/// The same client, moved back to the Sentinel key by `start_pairing`.
+#[cfg(feature = "pairing-code")]
+async fn code_attempt_on_a_paired_client() -> Result<(
+    ServerHandle,
+    [u8; 32],
+    FakeClient,
+    String,
+    syncspin_server::StreamWriter,
+)> {
+    let (server, server_public, mut client, client_id, writer) =
+        playing_paired_client_with_a_code().await?;
     let second_pairing = async {
         expect_player_stream_end(&mut client).await?;
         accept_rehandshake(&mut client, server_public, SENTINEL_PSK, "sn").await?;
@@ -3252,6 +3273,29 @@ async fn an_aborted_code_pairing_of_a_paired_client_leaves_it_without_roles() ->
     );
 
     client.goodbye("shutdown").await?;
+    server.shutdown().await?;
+    Ok(())
+}
+
+#[cfg(feature = "pairing-code")]
+#[tokio::test]
+async fn a_failed_rehandshake_before_a_code_pairing_ends_the_connection() -> Result<()> {
+    let (server, server_public, mut client, client_id, _writer) =
+        playing_paired_client_with_a_code().await?;
+
+    let rejecting = async {
+        expect_player_stream_end(&mut client).await?;
+        // Message 2 sealed under another key than the announced one does not authenticate.
+        reject_rehandshake(&mut client, server_public, SENTINEL_PSK, &[0x13; 32], "sn").await?;
+        client.expect_closed().await
+    };
+    let (started, rejected) = tokio::join!(
+        server.start_pairing(&client_id, PairingMethod::StaticCode, None),
+        rejecting
+    );
+    rejected?;
+    assert!(started.is_err(), "the host learns that no attempt started");
+
     server.shutdown().await?;
     Ok(())
 }
