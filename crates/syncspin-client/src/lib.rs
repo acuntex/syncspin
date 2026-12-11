@@ -129,6 +129,8 @@ pub use client::{
 };
 #[cfg(feature = "player")]
 pub use client::{connect, connect_with_psks};
+#[cfg(feature = "visualizer")]
+pub use config::VisualizerConfig;
 #[cfg(feature = "artwork")]
 pub use config::{ArtworkChannel, ArtworkSource, DEFAULT_MAX_ARTWORK_BYTES, ImageFormat};
 pub use config::{
@@ -154,6 +156,10 @@ pub use discovery::{DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT, Inbound, adverti
 pub use roles::artwork::ArtworkImage;
 #[cfg(feature = "player")]
 pub use sink::{AudioFormat, AudioFrame, Codec, Sink};
+#[cfg(feature = "visualizer")]
+pub use syncspin_core::messages::{
+    SpectrumScale, VisualizerData, VisualizerFrame, VisualizerSpectrum,
+};
 
 // The identity is part of [`ClientConfig`], so a host that builds a configuration needs it. A
 // re-export keeps a consumer from having to depend on the protocol crate directly.

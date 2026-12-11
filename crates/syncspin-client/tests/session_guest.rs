@@ -537,6 +537,8 @@ fn config_for(server: &FakeServer, mode: syncspin_client::AudioMode) -> ClientCo
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     }
 }
 
@@ -3223,6 +3225,8 @@ async fn an_invalid_configuration_is_rejected_before_connecting() {
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     };
 
     for (label, config, field) in [

@@ -2109,6 +2109,8 @@ mod tests {
                 artwork_channels: Vec::new(),
                 #[cfg(feature = "artwork")]
                 max_artwork_bytes: crate::DEFAULT_MAX_ARTWORK_BYTES,
+                #[cfg(feature = "visualizer")]
+                visualizer: None,
             },
             psks: Vec::new(),
             pairing: None,

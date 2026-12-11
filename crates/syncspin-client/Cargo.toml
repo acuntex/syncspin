@@ -27,6 +27,9 @@ metadata = []
 artwork = []
 # Colors the server derives from the audio, off by default: a host that renders them opts in.
 color = []
+# Beats, loudness and spectrum the server derives from the audio, off by default: a host that
+# animates something opts in.
+visualizer = []
 # The optional JSON file backend for pairing records. Off by default so a build that does not ask
 # for it does no file I/O: records belong to the host, which implements `Storage` itself.
 storage-file = []

@@ -80,6 +80,8 @@ use crate::client::{StreamEndReason, check_reported_level, clamp_volume_with};
 use crate::config::AudioMode;
 #[cfg(feature = "pairing-code")]
 use crate::config::CodeFormat;
+#[cfg(feature = "visualizer")]
+use crate::config::VisualizerConfig;
 use crate::config::{ClientConfig, PskCategory, StoredPsk};
 use crate::pairing::{Candidates, METHOD_PAIRING_PSK, MatchedPsk, PairingAttempt, PairingPsk};
 #[cfg(feature = "pairing-code")]
@@ -96,6 +98,8 @@ use crate::roles::CONTROLLER_ROLE;
 use crate::roles::METADATA_ROLE;
 #[cfg(feature = "player")]
 use crate::roles::PLAYER_ROLE;
+#[cfg(feature = "visualizer")]
+use crate::roles::VISUALIZER_ROLE;
 #[cfg(feature = "artwork")]
 use crate::roles::artwork::{Artwork, Change};
 #[cfg(any(feature = "metadata", feature = "color"))]
@@ -1782,11 +1786,11 @@ impl Session<'_> {
         self.reconcile_removed(&removed);
         // A role that defines a state object must report it when it becomes active, and the server
         // sends none of its data before. The first report of a connection goes out below.
-        #[cfg(feature = "artwork")]
-        if self.state_sent && added.iter().any(|role| role == ARTWORK_ROLE) {
+        #[cfg(any(feature = "artwork", feature = "visualizer"))]
+        if self.state_sent && added.iter().any(|role| has_state_object(role)) {
             self.send_client_state().await?;
         }
-        #[cfg(not(feature = "artwork"))]
+        #[cfg(not(any(feature = "artwork", feature = "visualizer")))]
         let _ = added;
 
         // Only the player waits for the clock before its first `client/state`: a client that has
@@ -2461,11 +2465,19 @@ impl Session<'_> {
                 });
         #[cfg(not(feature = "artwork"))]
         let artwork = None;
+        #[cfg(feature = "visualizer")]
+        let visualizer = self
+            .config
+            .visualizer
+            .filter(|_| self.role_active(VISUALIZER_ROLE))
+            .map(visualizer_state);
+        #[cfg(not(feature = "visualizer"))]
+        let visualizer = None;
         let state = Incoming::ClientState(ClientState {
             available: true,
             player,
             artwork,
-            visualizer: None,
+            visualizer,
         });
         self.send_json(&state).await
     }
@@ -3640,7 +3652,8 @@ impl Session<'_> {
         feature = "controller",
         feature = "metadata",
         feature = "artwork",
-        feature = "color"
+        feature = "color",
+        feature = "visualizer"
     ))]
     fn role_active(&self, role: &str) -> bool {
         self.active_roles.iter().any(|active| active == role)
@@ -3688,6 +3701,10 @@ impl Session<'_> {
         }
         #[cfg(feature = "color")]
         if self.role_active(COLOR_ROLE) {
+            return true;
+        }
+        #[cfg(feature = "visualizer")]
+        if self.role_active(VISUALIZER_ROLE) {
             return true;
         }
         self.player_active()
@@ -3942,6 +3959,41 @@ pub(crate) async fn reject_concurrent(
     Ok(())
 }
 
+/// Whether `role` is one beside the player that reports an object in `client/state`.
+#[cfg(any(feature = "artwork", feature = "visualizer"))]
+fn has_state_object(role: &str) -> bool {
+    #[cfg(feature = "artwork")]
+    if role == ARTWORK_ROLE {
+        return true;
+    }
+    #[cfg(feature = "visualizer")]
+    if role == VISUALIZER_ROLE {
+        return true;
+    }
+    false
+}
+
+/// The `visualizer` object of `client/state` for a configured request.
+#[cfg(feature = "visualizer")]
+fn visualizer_state(config: VisualizerConfig) -> syncspin_core::messages::VisualizerState {
+    let types = [
+        (config.beat, "beat"),
+        (config.loudness, "loudness"),
+        (config.f_peak, "f_peak"),
+        (config.spectrum.is_some(), "spectrum"),
+        (config.peak, "peak"),
+    ]
+    .into_iter()
+    .filter(|(wanted, _)| *wanted)
+    .map(|(_, name)| name.to_owned())
+    .collect();
+    syncspin_core::messages::VisualizerState {
+        types,
+        rate_max: config.rate_max,
+        spectrum: config.spectrum,
+    }
+}
+
 /// Builds the `client/hello` the client announces itself with.
 ///
 /// The unpaired-access value is read here, from the atomic the whole connection shares: the hello
@@ -3984,6 +4036,14 @@ fn client_hello(config: &ClientConfig, unpaired_access: &AtomicBool, offer: Offe
         unpaired_access: UnpairedAccess {
             enabled: unpaired_access.load(Ordering::Relaxed),
         },
+        #[cfg(feature = "visualizer")]
+        visualizer_support: config
+            .visualizer
+            .filter(|_| offer.visualizer)
+            .map(|visualizer| syncspin_core::messages::VisualizerSupport {
+                buffer_capacity: visualizer.buffer_capacity,
+            }),
+        #[cfg(not(feature = "visualizer"))]
         visualizer_support: None,
     })
 }
@@ -4866,6 +4926,8 @@ mod tests {
             artwork_channels: Vec::new(),
             #[cfg(feature = "artwork")]
             max_artwork_bytes: crate::DEFAULT_MAX_ARTWORK_BYTES,
+            #[cfg(feature = "visualizer")]
+            visualizer: None,
         }
     }
 
