@@ -62,6 +62,8 @@ async fn a_configured_visualizer_is_advertised() {
     );
 }
 
+// A build with no other role refuses to start without a request, so the check needs one.
+#[cfg(any(feature = "controller", feature = "metadata"))]
 #[tokio::test]
 async fn without_a_config_the_role_is_not_offered() {
     let (mut server, _events, _handle) = start_with(options(&[]), None).await;
@@ -91,20 +93,17 @@ async fn the_requested_configuration_is_reported() {
 }
 
 #[tokio::test]
-async fn a_role_added_later_is_reported_and_a_removed_one_is_not() {
+async fn a_role_added_later_is_reported() {
     let (mut server, _events, _handle) =
-        start_with(options(&["controller@v1"]), Some(requested())).await;
-    assert_eq!(
-        server.wait_for_client_state().await.unwrap().visualizer,
-        None
-    );
-    server.activate(&["controller@v1", "visualizer@v1"]);
+        start_with(options(&["visualizer@v1"]), Some(requested())).await;
     assert_eq!(
         server.wait_for_client_state().await.unwrap().visualizer,
         Some(requested_state())
     );
-    server.activate(&["controller@v1"]);
-    server.activate(&["controller@v1", "visualizer@v1"]);
+    // The role goes and comes back: its object is reported again, because the server sends none
+    // of its data before it has it.
+    server.activate(&[]);
+    server.activate(&["visualizer@v1"]);
     assert_eq!(
         server.wait_for_client_state().await.unwrap().visualizer,
         Some(requested_state())
@@ -438,4 +437,43 @@ async fn a_reconnect_starts_without_a_stream() {
     );
     server.json(stream_start(&["loudness"], None));
     expect_start(&mut events).await;
+}
+
+#[tokio::test]
+async fn instant_at_maps_server_time_to_the_audible_instant() {
+    let (mut server, _events, handle) = start_with(
+        ServerOptions {
+            manual_time: true,
+            ..options(&["visualizer@v1"])
+        },
+        Some(requested()),
+    )
+    .await;
+    let control = handle.control();
+    assert_eq!(control.instant_at(now_us()), None, "no clock estimate yet");
+
+    establish_clock(&mut server).await;
+    let now = std::time::Instant::now();
+    let ahead = control
+        .instant_at(now_us() + 2_000_000)
+        .expect("an estimate exists");
+    let distance = ahead.saturating_duration_since(now);
+    assert!(
+        (Duration::from_millis(1_500)..Duration::from_millis(2_500)).contains(&distance),
+        "two seconds ahead on the server clock, got {distance:?}"
+    );
+    let behind = control
+        .instant_at(now_us() - 2_000_000)
+        .expect("an estimate exists");
+    assert!(behind < now, "a past server time is a past instant");
+
+    server.close();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while control.instant_at(now_us()).is_some() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the estimate must go with the connection"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }

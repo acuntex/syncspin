@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
 use syncspin_core::pairing::token::encode_v0;
-#[cfg(feature = "metadata")]
+#[cfg(any(feature = "metadata", feature = "visualizer"))]
 use tokio::sync::watch;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -1002,7 +1002,7 @@ pub struct ControlHandle {
     #[cfg(feature = "player")]
     pub(crate) volume: Arc<AtomicU8>,
     /// Server-minus-local clock offset the session publishes, `None` while it has no estimate.
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     pub(crate) server_clock: watch::Receiver<Option<i64>>,
     pub(crate) pairing_token: Option<PairingToken>,
 }
@@ -1251,6 +1251,34 @@ impl ControlHandle {
     pub fn server_time_us(&self) -> Option<i64> {
         let offset = (*self.server_clock.borrow())?;
         Some(crate::session::now_us().saturating_add(offset))
+    }
+
+    /// The local instant at which the audio of a server timestamp is heard.
+    ///
+    /// `None` until the session has a clock estimate and between connections. It is what a host
+    /// converts a [`VisualizerFrame::timestamp_us`](crate::VisualizerFrame) with, and it may call
+    /// again whenever it renders, because the estimate improves. The result is not clamped: a time
+    /// already past is a past instant.
+    ///
+    /// The result is the moment the sound is audible, with no output delay added: the playout path
+    /// already hands audio to the port that much earlier, and a server timestamp names the moment
+    /// it is heard. A host that wants to compensate for its own display adds that latency itself.
+    /// The drift the clock filter models is ignored, which is below a microsecond over the few
+    /// seconds a frame is ahead.
+    #[cfg(feature = "visualizer")]
+    #[must_use]
+    pub fn instant_at(&self, server_us: i64) -> Option<std::time::Instant> {
+        let offset = (*self.server_clock.borrow())?;
+        let delta_us = server_us
+            .saturating_sub(offset)
+            .saturating_sub(crate::session::now_us());
+        let now = std::time::Instant::now();
+        let magnitude = Duration::from_micros(delta_us.unsigned_abs());
+        if delta_us >= 0 {
+            now.checked_add(magnitude)
+        } else {
+            now.checked_sub(magnitude)
+        }
     }
 
     /// Returns the volume level in force.
@@ -1608,7 +1636,7 @@ async fn start(
     let (shutdown, shutdown_rx) = oneshot::channel();
     #[cfg(feature = "player")]
     let reported_volume = Arc::new(AtomicU8::new(config.volume));
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     let (server_clock, server_clock_rx) = watch::channel(None::<i64>);
     // The dynamic flow's round counter belongs to the process, not to a connection or a server:
     // only a verified `server_kc` or a deliberate operator action resets it.
@@ -1635,7 +1663,7 @@ async fn start(
         events: events.clone(),
         #[cfg(feature = "player")]
         reported_volume: Arc::clone(&reported_volume),
-        #[cfg(feature = "metadata")]
+        #[cfg(any(feature = "metadata", feature = "visualizer"))]
         server_clock,
     };
 
@@ -1647,7 +1675,7 @@ async fn start(
             commands,
             #[cfg(feature = "player")]
             volume: reported_volume,
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             server_clock: server_clock_rx,
             pairing_token,
         },
@@ -1675,7 +1703,7 @@ struct Connection {
     #[cfg(feature = "player")]
     reported_volume: Arc<AtomicU8>,
     /// Where the session publishes the clock offset for every [`ControlHandle`].
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     server_clock: watch::Sender<Option<i64>>,
 }
 
@@ -1811,7 +1839,7 @@ async fn serve_until_dropped(
             connection.pairing,
             #[cfg(feature = "player")]
             &connection.reported_volume,
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             &connection.server_clock,
             carried,
             &mut shutdown,
@@ -2158,7 +2186,7 @@ mod tests {
             pairing: None,
             events,
             reported_volume: Arc::new(AtomicU8::new(42)),
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             server_clock: watch::channel(None).0,
         }
     }

@@ -50,8 +50,8 @@ stay green.
   fallback and no downgrade - not behind a flag, not in a test.
 - **Never log key material or pairing records.** No static keys, no PSKs, no pairing blobs, no Noise handshake hashes -
   not at `trace`, not in `Debug` output, not in error strings.
-- **The role feature defaults stay `player`, `controller`, `metadata`.** `artwork` and `color` stay off unless a caller
-  opts in; `visualizer` and `source` are not implemented. The other features are listed in the `Cargo.toml` files.
+- **The role feature defaults stay `player`, `controller`, `metadata`.** `artwork`, `color` and `visualizer` stay off
+  unless a caller opts in; `source` is not implemented. The other features are listed in the `Cargo.toml` files.
 - **MSRV 1.89.** A dependency that demands more is pinned or replaced, not silently accepted; the `msrv` CI job is the
   gate.
 - **Names and licence are fixed:** crates `syncspin-core`, `syncspin-client` and `syncspin-server`; licence

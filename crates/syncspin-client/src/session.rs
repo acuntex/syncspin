@@ -29,7 +29,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::net::TcpStream;
-#[cfg(feature = "metadata")]
+#[cfg(any(feature = "metadata", feature = "visualizer"))]
 use tokio::sync::watch;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::{Bytes, Message};
@@ -802,7 +802,7 @@ pub(crate) struct Session<'a> {
     #[cfg(feature = "artwork")]
     artwork: Artwork,
     /// Where the server-minus-local clock offset is published for the control handles.
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     server_clock: &'a watch::Sender<Option<i64>>,
     /// The state last reported to the host, merged from `group/update` and `server/state`.
     ///
@@ -871,7 +871,9 @@ pub(crate) async fn attempt(
     psks: &[StoredPsk],
     pairing_psk: Option<PairingPsk>,
     #[cfg(feature = "player")] reported_volume: &AtomicU8,
-    #[cfg(feature = "metadata")] server_clock: &watch::Sender<Option<i64>>,
+    #[cfg(any(feature = "metadata", feature = "visualizer"))] server_clock: &watch::Sender<
+        Option<i64>,
+    >,
     carried: Carried,
     shutdown: &mut oneshot::Receiver<GoodbyeReason>,
 ) -> Attempt {
@@ -1024,7 +1026,7 @@ pub(crate) async fn attempt(
         color: Pending::new(),
         #[cfg(feature = "visualizer")]
         visualizer: None,
-        #[cfg(feature = "metadata")]
+        #[cfg(any(feature = "metadata", feature = "visualizer"))]
         server_clock,
         playback: PlaybackState::default(),
         server_id: ready.server_id.clone(),
@@ -1050,7 +1052,7 @@ pub(crate) async fn attempt(
     #[cfg(feature = "player")]
     session.publish_volume();
     // A new connection starts without an estimate, and the previous one's offset is not valid for it.
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     session.server_clock.send_replace(None);
 
     session.emit(Event::Connected {
@@ -1075,7 +1077,7 @@ pub(crate) async fn attempt(
             Err(error) => Ending::Failed(error),
         },
     };
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     session.server_clock.send_replace(None);
     #[cfg(feature = "player")]
     let sink_failed = session.sink_failed;
@@ -1433,7 +1435,7 @@ impl Session<'_> {
         self.burst_sent_us.clear();
         let pushed = if let Some(sample) = best_sample(&self.burst_samples) {
             self.clock.push(sample);
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             self.publish_server_clock();
             true
         } else {
@@ -3306,7 +3308,7 @@ impl Session<'_> {
     }
 
     /// Publishes the clock offset for [`ControlHandle::server_time_us`](crate::ControlHandle).
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     fn publish_server_clock(&self) {
         self.server_clock.send_replace(self.clock.offset_us());
     }
@@ -5053,7 +5055,7 @@ mod tests {
         control: Option<mpsc::UnboundedReceiver<ControlRequest>>,
     ) -> Session<'a> {
         let estimator = BufferEstimator::new(config.min_buffer_ms);
-        #[cfg(feature = "metadata")]
+        #[cfg(any(feature = "metadata", feature = "visualizer"))]
         let server_clock: &'a watch::Sender<Option<i64>> =
             Box::leak(Box::new(watch::channel(None).0));
         Session {
@@ -5119,7 +5121,7 @@ mod tests {
             color: Pending::new(),
             #[cfg(feature = "visualizer")]
             visualizer: None,
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             server_clock,
             playback: PlaybackState::default(),
             server_id: SERVER_ID.to_owned(),

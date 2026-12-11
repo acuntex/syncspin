@@ -89,9 +89,11 @@
 //! discards or flushes the buffered audio, so the host can mute, stop or restart its output first.
 //!
 //! The roles are cargo features: `player`, `controller` and `metadata` are on by default, and
-//! `artwork` and `color` are off. `Event::Track` and `Event::Color` are delivered at their server
-//! timestamp, and `Event::Artwork` carries the encoded image for a channel the host configured in
-//! `ClientConfig::artwork_channels`, bounded by `ClientConfig::max_artwork_bytes`.
+//! `artwork`, `color` and `visualizer` are off. `Event::Track` and `Event::Color` are delivered at
+//! their server timestamp, and `Event::Artwork` carries the encoded image for a channel the host
+//! configured in `ClientConfig::artwork_channels`, bounded by `ClientConfig::max_artwork_bytes`.
+//! `Event::Visualizer` frames arrive ahead of their time instead: `ControlHandle::instant_at` turns
+//! a frame's server timestamp into the local instant its audio is heard.
 //!
 //! A host with no audio output uses [`connect_headless`] instead: the client then has no sink, does
 //! not offer the `player@v1` role and reports no player state, and it starts its first
