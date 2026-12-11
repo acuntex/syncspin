@@ -2219,6 +2219,7 @@ mod tests {
             unpaired_access: UnpairedAccess {
                 enabled: unpaired_access,
             },
+            visualizer_support: None,
         }
     }
 
