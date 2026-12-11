@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Sections are generated from Conventional Commits with [git-cliff](cliff.toml).
 
+## [0.7.0] - 2026-12-11
+
+### Added
+
+- **core:** Add the visualizer wire types
+
+- **client:** Negotiate the visualizer role
+
+- **client:** Deliver visualizer streams as events
+
+- **client:** Map visualizer timestamps to local time
+
+### Fixed
+
+- **core:** Read spectrum bins with as_chunks
+
+- **client:** Build has_state_object without early returns
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

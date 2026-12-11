@@ -5,8 +5,8 @@ handshake. A weakness in that path is worth reporting privately, not in a public
 
 ## Supported versions
 
-Only 0.6.0, the latest release, is supported. `syncspin-core`, `syncspin-client` and `syncspin-server` are published
-on crates.io, and the `v0.6.0` tag is the reference. Older releases, commits, forks and downstream
+Only 0.7.0, the latest release, is supported. `syncspin-core`, `syncspin-client` and `syncspin-server` are published
+on crates.io, and the `v0.7.0` tag is the reference. Older releases, commits, forks and downstream
 copies are not supported here.
 
 ## Reporting a vulnerability
