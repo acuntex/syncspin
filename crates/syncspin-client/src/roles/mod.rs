@@ -7,6 +7,8 @@
 pub(crate) mod artwork;
 #[cfg(any(feature = "metadata", feature = "artwork", feature = "color"))]
 pub(crate) mod sched;
+#[cfg(feature = "visualizer")]
+pub(crate) mod visualizer;
 
 /// Versioned role identifier of the audio player.
 #[cfg(feature = "player")]
@@ -27,6 +29,10 @@ pub(crate) const COLOR_ROLE: &str = "color@v1";
 /// Versioned role identifier of the visualizer.
 #[cfg(feature = "visualizer")]
 pub(crate) const VISUALIZER_ROLE: &str = "visualizer@v1";
+
+/// Bare role name the visualizer uses in `stream/end`, `stream/clear` and binary routing.
+#[cfg(feature = "visualizer")]
+pub(crate) const VISUALIZER_STREAM_ROLE: &str = "visualizer";
 
 /// Bare role name artwork uses in `stream/end`, `stream/clear` and binary routing.
 #[cfg(feature = "artwork")]

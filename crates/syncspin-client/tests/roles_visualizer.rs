@@ -6,10 +6,12 @@
 #[path = "fake_server.rs"]
 mod fake_server;
 
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use fake_server::{FakeServer, ServerOptions};
 use syncspin_client::{
-    ClientConfig, ClientHandle, EventStream, Identity, SpectrumScale, VisualizerConfig,
-    VisualizerSpectrum, connect_headless,
+    ClientConfig, ClientHandle, Event, EventStream, Identity, SpectrumScale, VisualizerConfig,
+    VisualizerData, VisualizerFrame, VisualizerSpectrum, connect_headless,
 };
 use syncspin_core::messages::{VisualizerState, VisualizerSupport};
 
@@ -126,4 +128,314 @@ async fn the_session_syncs_its_clock_for_the_visualizer() {
     .await
     .expect("a visualizer-only session must ask for the time");
     assert!(request.is_some());
+}
+
+// ---------------------------------------------------------------------------
+// Streams and frames
+// ---------------------------------------------------------------------------
+
+/// The wall clock in microseconds, which is what the fake server stamps its replies with.
+fn now_us() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("the clock is after the epoch")
+        .as_micros() as i64
+}
+
+/// Answers clock requests, spaced because the filter rejects a sample that does not advance its
+/// local receive time, until the client stops asking.
+async fn establish_clock(server: &mut FakeServer) {
+    for _ in 0..60 {
+        let Ok(Some(request)) =
+            tokio::time::timeout(Duration::from_millis(500), server.next_time_request()).await
+        else {
+            return;
+        };
+        tokio::time::sleep(Duration::from_millis(2)).await;
+        server.answer_time(request);
+    }
+}
+
+/// A server with the visualizer role active and a clock the test answers by hand.
+async fn started() -> (FakeServer, EventStream, ClientHandle) {
+    let (mut server, events, handle) = start_with(
+        ServerOptions {
+            manual_time: true,
+            ..options(&["visualizer@v1"])
+        },
+        Some(requested()),
+    )
+    .await;
+    establish_clock(&mut server).await;
+    (server, events, handle)
+}
+
+fn stream_start(types: &[&str], bins: Option<u32>) -> String {
+    let mut visualizer = serde_json::json!({
+        "types": types,
+        "rate_max": 30,
+        "tracks_downbeats": types.contains(&"beat"),
+    });
+    if let Some(bins) = bins {
+        visualizer["spectrum"] = serde_json::json!({
+            "n_disp_bins": bins, "scale": "mel", "f_min": 40, "f_max": 16000,
+        });
+    }
+    serde_json::json!({
+        "type": "stream/start",
+        "payload": {"server_transmitted": now_us(), "visualizer": visualizer},
+    })
+    .to_string()
+}
+
+fn frame(id: u8, timestamp_us: i64, data: &[u8]) -> Vec<u8> {
+    let mut message = vec![id];
+    message.extend_from_slice(&timestamp_us.to_be_bytes());
+    message.extend_from_slice(data);
+    message
+}
+
+/// The next visualizer event or disconnect within `within`, skipping everything else.
+async fn next_event(events: &mut EventStream, within: Duration) -> Option<Event> {
+    let deadline = tokio::time::Instant::now() + within;
+    loop {
+        match tokio::time::timeout_at(deadline, events.next()).await {
+            Ok(Some(
+                event @ (Event::VisualizerStart(_)
+                | Event::Visualizer(_)
+                | Event::VisualizerClear { .. }
+                | Event::VisualizerEnd
+                | Event::Disconnected { .. }),
+            )) => return Some(event),
+            Ok(Some(_)) => continue,
+            Ok(None) => panic!("the event stream ended"),
+            Err(_) => return None,
+        }
+    }
+}
+
+const WAIT: Duration = Duration::from_secs(2);
+const QUIET: Duration = Duration::from_millis(400);
+
+async fn expect_start(events: &mut EventStream) -> syncspin_client::VisualizerStream {
+    match next_event(events, WAIT).await {
+        Some(Event::VisualizerStart(stream)) => stream,
+        other => panic!("expected VisualizerStart, got {other:?}"),
+    }
+}
+
+async fn expect_frame(events: &mut EventStream) -> VisualizerFrame {
+    match next_event(events, WAIT).await {
+        Some(Event::Visualizer(frame)) => frame,
+        other => panic!("expected a visualizer frame, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_stream_start_is_reported_and_frames_follow() {
+    let (server, mut events, _handle) = started().await;
+    server.json(stream_start(&["beat", "loudness"], None));
+    let stream = expect_start(&mut events).await;
+    assert!(stream.beat && stream.downbeats && stream.loudness);
+    assert!(!stream.f_peak && !stream.peak && stream.spectrum.is_none());
+    assert_eq!(stream.rate_max, 30);
+
+    let due = now_us() + 1_000_000;
+    server.binary(frame(17, due, &[1]));
+    server.binary(frame(16, due + 10, &[0x12, 0x34]));
+    assert_eq!(
+        expect_frame(&mut events).await,
+        VisualizerFrame {
+            timestamp_us: due,
+            data: VisualizerData::Beat { downbeat: true },
+        }
+    );
+    assert_eq!(
+        expect_frame(&mut events).await,
+        VisualizerFrame {
+            timestamp_us: due + 10,
+            data: VisualizerData::Loudness(0x1234),
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_downbeat_is_reported_only_when_the_stream_tracks_them() {
+    let (server, mut events, _handle) = started().await;
+    server.json(
+        r#"{"type":"stream/start","payload":{"server_transmitted":0,"visualizer":{"types":["beat"],"rate_max":30,"tracks_downbeats":false}}}"#,
+    );
+    assert!(!expect_start(&mut events).await.downbeats);
+    server.binary(frame(17, now_us() + 1_000_000, &[1]));
+    assert!(matches!(
+        expect_frame(&mut events).await.data,
+        VisualizerData::Beat { downbeat: false }
+    ));
+}
+
+#[tokio::test]
+async fn a_late_frame_is_dropped() {
+    let (server, mut events, _handle) = started().await;
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+    server.binary(frame(16, now_us() - 1_000_000, &[0, 1]));
+    let due = now_us() + 1_000_000;
+    server.binary(frame(16, due, &[0, 2]));
+    assert_eq!(expect_frame(&mut events).await.timestamp_us, due);
+}
+
+#[tokio::test]
+async fn frames_outside_a_stream_or_of_an_unannounced_type_are_ignored() {
+    let (server, mut events, _handle) = started().await;
+    let due = now_us() + 1_000_000;
+    server.binary(frame(16, due, &[0, 1]));
+    assert!(next_event(&mut events, QUIET).await.is_none());
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+    server.binary(frame(17, due, &[1]));
+    server.binary(frame(20, due, &[9]));
+    server.binary(frame(16, due, &[0, 3]));
+    assert_eq!(
+        expect_frame(&mut events).await.data,
+        VisualizerData::Loudness(3)
+    );
+}
+
+#[tokio::test]
+async fn an_in_place_start_changes_the_types_without_ending() {
+    let (server, mut events, _handle) = started().await;
+    server.json(stream_start(&["beat", "loudness"], None));
+    expect_start(&mut events).await;
+    let due = now_us() + 1_000_000;
+    server.binary(frame(17, due, &[0]));
+    assert!(matches!(
+        expect_frame(&mut events).await.data,
+        VisualizerData::Beat { .. }
+    ));
+    // The server drops `beat` until the next track's analysis lands, then adds it again.
+    server.json(stream_start(&["loudness"], None));
+    assert!(!expect_start(&mut events).await.beat);
+    server.json(stream_start(&["beat", "loudness"], None));
+    assert!(expect_start(&mut events).await.beat);
+    server.binary(frame(17, due + 500_000, &[0]));
+    assert_eq!(expect_frame(&mut events).await.timestamp_us, due + 500_000);
+}
+
+#[tokio::test]
+async fn a_spectrum_of_the_wrong_size_is_ignored() {
+    let (server, mut events, _handle) = started().await;
+    server.json(stream_start(&["spectrum"], Some(4)));
+    assert_eq!(expect_start(&mut events).await.spectrum, Some(SPECTRUM));
+    let due = now_us() + 1_000_000;
+    server.binary(frame(19, due, &[0, 1, 0, 2, 0, 3]));
+    server.binary(frame(19, due, &[0, 1, 0, 2, 0, 3, 0, 4]));
+    assert_eq!(
+        expect_frame(&mut events).await.data,
+        VisualizerData::Spectrum(vec![1, 2, 3, 4])
+    );
+}
+
+#[tokio::test]
+async fn a_short_frame_closes_the_connection() {
+    let (server, mut events, _handle) = started().await;
+    server.binary(vec![16; 8]);
+    assert!(matches!(
+        next_event(&mut events, Duration::from_secs(3)).await,
+        Some(Event::Disconnected { .. })
+    ));
+}
+
+#[tokio::test]
+async fn end_clear_and_role_removal_are_reported() {
+    let (server, mut events, _handle) = started().await;
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+    let cut = now_us() + 500_000;
+    server.json(format!(
+        r#"{{"type":"stream/clear","payload":{{"server_transmitted":0,"from_timestamp":{cut},"roles":["visualizer"]}}}}"#
+    ));
+    assert!(matches!(
+        next_event(&mut events, WAIT).await,
+        Some(Event::VisualizerClear { from_timestamp: Some(t) }) if t == cut
+    ));
+    server.stream_clear(None);
+    assert!(matches!(
+        next_event(&mut events, WAIT).await,
+        Some(Event::VisualizerClear {
+            from_timestamp: None
+        })
+    ));
+    server.stream_end_for(&["visualizer"]);
+    assert!(matches!(
+        next_event(&mut events, WAIT).await,
+        Some(Event::VisualizerEnd)
+    ));
+    server.binary(frame(16, now_us() + 1_000_000, &[0, 1]));
+    server.stream_end();
+    assert!(
+        next_event(&mut events, QUIET).await.is_none(),
+        "no stream is open, so a frame, a clear or an end reports nothing"
+    );
+
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+    server.activate(&[]);
+    assert!(matches!(
+        next_event(&mut events, WAIT).await,
+        Some(Event::VisualizerEnd)
+    ));
+}
+
+#[tokio::test]
+async fn a_stream_start_without_the_playback_activity_is_ignored() {
+    let (mut server, mut events, _handle) = start_with(
+        ServerOptions {
+            manual_time: true,
+            first_activate: Some(syncspin_core::messages::ServerActivate {
+                activities: Vec::new(),
+                active_roles: Some(vec!["visualizer@v1".to_owned()]),
+                pairing: None,
+            }),
+            ..ServerOptions::default()
+        },
+        Some(requested()),
+    )
+    .await;
+    establish_clock(&mut server).await;
+    server.json(stream_start(&["loudness"], None));
+    assert!(next_event(&mut events, QUIET).await.is_none());
+    // `activate` carries no activities; `cancel_pairing` is the harness's activation that declares
+    // `playback` with the given roles.
+    server.cancel_pairing(&["visualizer@v1"]);
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+}
+
+#[tokio::test]
+async fn a_reconnect_starts_without_a_stream() {
+    let (mut server, mut events, _handle) = start_with(
+        ServerOptions {
+            manual_time: true,
+            connections: 2,
+            ..options(&["visualizer@v1"])
+        },
+        Some(requested()),
+    )
+    .await;
+    establish_clock(&mut server).await;
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
+    server.close();
+    assert!(matches!(
+        next_event(&mut events, Duration::from_secs(5)).await,
+        Some(Event::Disconnected { .. })
+    ));
+    establish_clock(&mut server).await;
+    server.binary(frame(16, now_us() + 1_000_000, &[0, 1]));
+    assert!(
+        next_event(&mut events, QUIET).await.is_none(),
+        "a frame of the previous connection's stream must not be delivered"
+    );
+    server.json(stream_start(&["loudness"], None));
+    expect_start(&mut events).await;
 }

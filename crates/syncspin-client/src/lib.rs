@@ -154,6 +154,8 @@ pub use discovery::{
 pub use discovery::{DEFAULT_INBOUND_ADDR, DEFAULT_INBOUND_PORT, Inbound, advertise_headless};
 #[cfg(feature = "artwork")]
 pub use roles::artwork::ArtworkImage;
+#[cfg(feature = "visualizer")]
+pub use roles::visualizer::VisualizerStream;
 #[cfg(feature = "player")]
 pub use sink::{AudioFormat, AudioFrame, Codec, Sink};
 #[cfg(feature = "visualizer")]

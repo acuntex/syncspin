@@ -464,6 +464,34 @@ pub enum Event {
     /// The color state was dropped because the color role was removed.
     #[cfg(feature = "color")]
     ColorCleared,
+    /// A visualizer stream began, or the server changed it in place.
+    ///
+    /// An in-place change drops and adds types, `beat` above all: the server adds it once its
+    /// analysis of the track is done and takes it out around a track change. Frames reported
+    /// earlier stay valid.
+    #[cfg(feature = "visualizer")]
+    VisualizerStart(crate::VisualizerStream),
+    /// One visualization frame, reported when it arrives, ahead of its time.
+    ///
+    /// The frame's `timestamp_us` is the moment the audio it describes is heard, on the server's
+    /// clock; [`ControlHandle::instant_at`] converts it. A frame already past on arrival is not
+    /// reported, and neither is one the current stream does not carry.
+    #[cfg(feature = "visualizer")]
+    Visualizer(crate::VisualizerFrame),
+    /// The server dropped buffered visualization data without ending the stream.
+    ///
+    /// With `from_timestamp` the frames at or after it are void, earlier ones stay valid; without,
+    /// every frame not yet shown is. Frames after this event belong to the continuing stream.
+    #[cfg(feature = "visualizer")]
+    VisualizerClear {
+        /// Server time from which buffered frames are dropped; `None` drops all of them.
+        from_timestamp: Option<i64>,
+    },
+    /// The visualizer stream ended, by `stream/end` or because the role was removed.
+    ///
+    /// Not sent when the connection drops: [`Event::Disconnected`] says that.
+    #[cfg(feature = "visualizer")]
+    VisualizerEnd,
     /// The server's view of playback state changed.
     State(PlaybackState),
     /// The server sent a `group_id` the spec does not allow, and the client accepted it.
@@ -657,6 +685,20 @@ impl fmt::Debug for Event {
             Self::Color(scheme) => formatter.debug_tuple("Color").field(scheme).finish(),
             #[cfg(feature = "color")]
             Self::ColorCleared => formatter.write_str("ColorCleared"),
+            #[cfg(feature = "visualizer")]
+            Self::VisualizerStart(stream) => formatter
+                .debug_tuple("VisualizerStart")
+                .field(stream)
+                .finish(),
+            #[cfg(feature = "visualizer")]
+            Self::Visualizer(frame) => formatter.debug_tuple("Visualizer").field(frame).finish(),
+            #[cfg(feature = "visualizer")]
+            Self::VisualizerClear { from_timestamp } => formatter
+                .debug_struct("VisualizerClear")
+                .field("from_timestamp", from_timestamp)
+                .finish(),
+            #[cfg(feature = "visualizer")]
+            Self::VisualizerEnd => formatter.write_str("VisualizerEnd"),
             #[cfg(feature = "artwork")]
             Self::Artwork { channel, image } => formatter
                 .debug_struct("Artwork")
