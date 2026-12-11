@@ -140,6 +140,8 @@ fn config_for(server: &FakeServer) -> ClientConfig {
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     }
 }
 
@@ -324,6 +326,8 @@ async fn an_unreachable_server_is_an_event_and_not_an_error() {
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     };
     let (handle, mut events) = connect(config, Box::new(RecordingSink::new(recordings.clone())))
         .await
@@ -608,6 +612,8 @@ async fn the_retry_delay_is_awaited_before_the_next_attempt() {
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     };
     let (handle, mut events) = connect(config, Box::new(RecordingSink::new(Recordings::default())))
         .await

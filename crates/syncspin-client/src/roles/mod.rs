@@ -7,6 +7,8 @@
 pub(crate) mod artwork;
 #[cfg(any(feature = "metadata", feature = "artwork", feature = "color"))]
 pub(crate) mod sched;
+#[cfg(feature = "visualizer")]
+pub(crate) mod visualizer;
 
 /// Versioned role identifier of the audio player.
 #[cfg(feature = "player")]
@@ -24,6 +26,14 @@ pub(crate) const ARTWORK_ROLE: &str = "artwork@v1";
 #[cfg(feature = "color")]
 pub(crate) const COLOR_ROLE: &str = "color@v1";
 
+/// Versioned role identifier of the visualizer.
+#[cfg(feature = "visualizer")]
+pub(crate) const VISUALIZER_ROLE: &str = "visualizer@v1";
+
+/// Bare role name the visualizer uses in `stream/end`, `stream/clear` and binary routing.
+#[cfg(feature = "visualizer")]
+pub(crate) const VISUALIZER_STREAM_ROLE: &str = "visualizer";
+
 /// Bare role name artwork uses in `stream/end`, `stream/clear` and binary routing.
 #[cfg(feature = "artwork")]
 pub(crate) const ARTWORK_STREAM_ROLE: &str = "artwork";
@@ -40,16 +50,24 @@ pub(crate) struct Offer {
     /// Whether the configuration names at least one artwork channel.
     #[cfg(feature = "artwork")]
     pub(crate) artwork: bool,
+    /// Whether the configuration asks for visualization data.
+    #[cfg(feature = "visualizer")]
+    pub(crate) visualizer: bool,
 }
 
 impl Offer {
     /// The offer of a connection with `sink` (or without) and the channels `config` names.
-    #[cfg_attr(not(feature = "artwork"), allow(unused_variables))]
+    #[cfg_attr(
+        not(any(feature = "artwork", feature = "visualizer")),
+        allow(unused_variables)
+    )]
     pub(crate) fn new(sink: bool, config: &crate::config::ClientConfig) -> Self {
         Self {
             sink,
             #[cfg(feature = "artwork")]
             artwork: config.artwork_channels.iter().any(Option::is_some),
+            #[cfg(feature = "visualizer")]
+            visualizer: config.visualizer.is_some(),
         }
     }
 
@@ -59,6 +77,8 @@ impl Offer {
         sink: true,
         #[cfg(feature = "artwork")]
         artwork: false,
+        #[cfg(feature = "visualizer")]
+        visualizer: false,
     };
 }
 
@@ -67,8 +87,9 @@ impl Offer {
 /// The player role is offered exactly with a sink, and only in a build with the `player` feature, so
 /// a headless client never advertises a role it cannot carry out. Controller and metadata are offered
 /// in the builds that have them; artwork in a build with the feature and at least one configured
-/// channel, color in a build with the feature. The order is fixed: player, controller, metadata,
-/// artwork, color.
+/// channel, color in a build with the feature, visualizer in a build with the feature and a
+/// configured request. The order is fixed: player, controller, metadata, artwork, color,
+/// visualizer.
 #[cfg_attr(not(feature = "player"), allow(unused_variables))]
 pub(crate) fn supported_roles(offer: Offer) -> Vec<&'static str> {
     let roles: &[Option<&'static str>] = &[
@@ -82,6 +103,8 @@ pub(crate) fn supported_roles(offer: Offer) -> Vec<&'static str> {
         offer.artwork.then_some(ARTWORK_ROLE),
         #[cfg(feature = "color")]
         Some(COLOR_ROLE),
+        #[cfg(feature = "visualizer")]
+        offer.visualizer.then_some(VISUALIZER_ROLE),
     ];
     roles.iter().flatten().copied().collect()
 }

@@ -537,6 +537,8 @@ fn config_for(server: &FakeServer, mode: syncspin_client::AudioMode) -> ClientCo
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     }
 }
 
@@ -3223,6 +3225,8 @@ async fn an_invalid_configuration_is_rejected_before_connecting() {
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     };
 
     for (label, config, field) in [
@@ -5865,4 +5869,102 @@ async fn off_then_on_ends_with_on() {
         "the queued flip must win over the close it follows"
     );
     drop(handle);
+}
+
+/// A player and a visualizer stream on one connection, the sink recording what reaches it.
+#[cfg(feature = "visualizer")]
+async fn player_and_visualizer_streams() -> (FakeServer, Recordings, EventStream, ClientHandle) {
+    let server = FakeServer::start(ServerOptions {
+        active_roles: ["player@v1", "controller@v1", "metadata@v1", "visualizer@v1"]
+            .map(str::to_owned)
+            .to_vec(),
+        ..ServerOptions::default()
+    })
+    .await
+    .unwrap();
+    let (recordings, sink) = recording_sink();
+    let config = config_for(&server, syncspin_client::AudioMode::Passthrough).with_visualizer(
+        syncspin_client::VisualizerConfig {
+            loudness: true,
+            ..Default::default()
+        },
+    );
+    let (handle, mut events) = connect(config, sink).await.unwrap();
+    expect_connected(&mut events, &server).await;
+    server.stream_start("pcm", 48_000, 2, 16);
+    assert!(matches!(
+        next_event(&mut events).await,
+        Event::StreamStart { .. }
+    ));
+    server.json(
+        r#"{"type":"stream/start","payload":{"server_transmitted":0,"visualizer":{"types":["loudness"],"rate_max":30}}}"#,
+    );
+    assert!(matches!(
+        next_event(&mut events).await,
+        Event::VisualizerStart(_)
+    ));
+    (server, recordings, events, handle)
+}
+
+/// Every event that arrives within a short window.
+#[cfg(feature = "visualizer")]
+async fn events_for_a_moment(events: &mut EventStream) -> Vec<Event> {
+    let deadline = tokio::time::Instant::now() + Duration::from_millis(500);
+    let mut seen = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout_at(deadline, events.next()).await {
+        seen.push(event);
+    }
+    seen
+}
+
+#[cfg(feature = "visualizer")]
+#[tokio::test]
+async fn a_visualizer_clear_leaves_the_audio_alone() {
+    let (server, recordings, mut events, _handle) = player_and_visualizer_streams().await;
+    let (flushes, discards) = (recordings.flushes(), recordings.discards().len());
+    server.json(
+        r#"{"type":"stream/clear","payload":{"server_transmitted":0,"roles":["visualizer"]}}"#,
+    );
+    let seen = events_for_a_moment(&mut events).await;
+    assert!(
+        seen.iter()
+            .any(|event| matches!(event, Event::VisualizerClear { .. })),
+        "{seen:?}"
+    );
+    assert!(
+        !seen
+            .iter()
+            .any(|event| matches!(event, Event::StreamClear { .. })),
+        "a clear for the visualizer is not a player clear: {seen:?}"
+    );
+    assert_eq!(recordings.flushes(), flushes);
+    assert_eq!(recordings.discards().len(), discards);
+}
+
+#[cfg(feature = "visualizer")]
+#[tokio::test]
+async fn a_clear_without_roles_clears_the_player_and_the_visualizer() {
+    let (server, recordings, mut events, _handle) = player_and_visualizer_streams().await;
+    let flushes = recordings.flushes();
+    server.stream_clear(None);
+    let seen = events_for_a_moment(&mut events).await;
+    assert!(
+        seen.iter().any(|event| matches!(
+            event,
+            Event::VisualizerClear {
+                from_timestamp: None
+            }
+        )),
+        "{seen:?}"
+    );
+    assert!(
+        seen.iter().any(|event| matches!(
+            event,
+            Event::StreamClear {
+                from_timestamp: None
+            }
+        )),
+        "{seen:?}"
+    );
+    wait_for_flushes(&recordings, flushes + 1).await;
 }

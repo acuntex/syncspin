@@ -148,6 +148,8 @@ fn config_for(endpoint: &str, storage: Option<Arc<dyn Storage>>) -> ClientConfig
         artwork_channels: Vec::new(),
         #[cfg(feature = "artwork")]
         max_artwork_bytes: syncspin_client::DEFAULT_MAX_ARTWORK_BYTES,
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
     }
 }
 

@@ -29,7 +29,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::net::TcpStream;
-#[cfg(feature = "metadata")]
+#[cfg(any(feature = "metadata", feature = "visualizer"))]
 use tokio::sync::watch;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::{Bytes, Message};
@@ -80,6 +80,8 @@ use crate::client::{StreamEndReason, check_reported_level, clamp_volume_with};
 use crate::config::AudioMode;
 #[cfg(feature = "pairing-code")]
 use crate::config::CodeFormat;
+#[cfg(feature = "visualizer")]
+use crate::config::VisualizerConfig;
 use crate::config::{ClientConfig, PskCategory, StoredPsk};
 use crate::pairing::{Candidates, METHOD_PAIRING_PSK, MatchedPsk, PairingAttempt, PairingPsk};
 #[cfg(feature = "pairing-code")]
@@ -103,11 +105,15 @@ use crate::roles::sched::Pending;
 #[cfg(feature = "artwork")]
 use crate::roles::{ARTWORK_ROLE, ARTWORK_STREAM_ROLE};
 use crate::roles::{Offer, role_changes, supported_roles};
+#[cfg(feature = "visualizer")]
+use crate::roles::{VISUALIZER_ROLE, VISUALIZER_STREAM_ROLE, visualizer::VisualizerStream};
 #[cfg(feature = "player")]
 use crate::sink::{AudioFormat, AudioFrame, Codec, Sink};
 use crate::storage::persist_pairing;
 #[cfg(feature = "artwork")]
 use syncspin_core::messages::{ArtworkMessage, StreamStartArtwork};
+#[cfg(feature = "visualizer")]
+use syncspin_core::messages::{StreamStartVisualizer, VisualizerFrame};
 
 /// How long the Noise handshake may take, from `client/init` to the first `server/activate`.
 ///
@@ -638,6 +644,9 @@ enum MessageKind {
     /// An artwork image message, under an id from 8 to 11.
     #[cfg(feature = "artwork")]
     Artwork,
+    /// A visualization frame, under an id from 16 to 20.
+    #[cfg(feature = "visualizer")]
+    Visualizer,
     /// A message id this revision does not implement.
     Unknown,
 }
@@ -651,6 +660,8 @@ impl MessageKind {
             AUDIO_CHUNK_ID => MessageKind::Audio,
             #[cfg(feature = "artwork")]
             id if ArtworkMessage::is_artwork_id(id) => MessageKind::Artwork,
+            #[cfg(feature = "visualizer")]
+            id if VisualizerFrame::is_visualizer_id(id) => MessageKind::Visualizer,
             _ => MessageKind::Unknown,
         }
     }
@@ -784,11 +795,14 @@ pub(crate) struct Session<'a> {
     /// The scheduled color update, if one is waiting for its server timestamp.
     #[cfg(feature = "color")]
     color: Pending<ColorScheme>,
+    /// The visualizer stream the server announced, if one is open.
+    #[cfg(feature = "visualizer")]
+    visualizer: Option<VisualizerStream>,
     /// The artwork role's images, schedule and transfer in flight.
     #[cfg(feature = "artwork")]
     artwork: Artwork,
     /// Where the server-minus-local clock offset is published for the control handles.
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     server_clock: &'a watch::Sender<Option<i64>>,
     /// The state last reported to the host, merged from `group/update` and `server/state`.
     ///
@@ -857,7 +871,9 @@ pub(crate) async fn attempt(
     psks: &[StoredPsk],
     pairing_psk: Option<PairingPsk>,
     #[cfg(feature = "player")] reported_volume: &AtomicU8,
-    #[cfg(feature = "metadata")] server_clock: &watch::Sender<Option<i64>>,
+    #[cfg(any(feature = "metadata", feature = "visualizer"))] server_clock: &watch::Sender<
+        Option<i64>,
+    >,
     carried: Carried,
     shutdown: &mut oneshot::Receiver<GoodbyeReason>,
 ) -> Attempt {
@@ -1008,7 +1024,9 @@ pub(crate) async fn attempt(
         artwork: Artwork::new(&config.artwork_channels, config.max_artwork_bytes),
         #[cfg(feature = "color")]
         color: Pending::new(),
-        #[cfg(feature = "metadata")]
+        #[cfg(feature = "visualizer")]
+        visualizer: None,
+        #[cfg(any(feature = "metadata", feature = "visualizer"))]
         server_clock,
         playback: PlaybackState::default(),
         server_id: ready.server_id.clone(),
@@ -1034,7 +1052,7 @@ pub(crate) async fn attempt(
     #[cfg(feature = "player")]
     session.publish_volume();
     // A new connection starts without an estimate, and the previous one's offset is not valid for it.
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     session.server_clock.send_replace(None);
 
     session.emit(Event::Connected {
@@ -1059,7 +1077,7 @@ pub(crate) async fn attempt(
             Err(error) => Ending::Failed(error),
         },
     };
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     session.server_clock.send_replace(None);
     #[cfg(feature = "player")]
     let sink_failed = session.sink_failed;
@@ -1417,7 +1435,7 @@ impl Session<'_> {
         self.burst_sent_us.clear();
         let pushed = if let Some(sample) = best_sample(&self.burst_samples) {
             self.clock.push(sample);
-            #[cfg(feature = "metadata")]
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             self.publish_server_clock();
             true
         } else {
@@ -1481,6 +1499,8 @@ impl Session<'_> {
             // A message id belongs to a role this client does not implement.
             #[cfg(feature = "artwork")]
             MessageKind::Artwork => self.handle_artwork(id, &body),
+            #[cfg(feature = "visualizer")]
+            MessageKind::Visualizer => self.handle_visualizer(id, &body),
             MessageKind::Unknown => Ok(()),
         }
     }
@@ -1560,19 +1580,29 @@ impl Session<'_> {
             Incoming::GroupUpdate(update) => self.handle_group_update(update),
             #[cfg(feature = "player")]
             Incoming::ServerCommand(command) => self.handle_command(command).await,
-            #[cfg(any(feature = "player", feature = "artwork"))]
+            #[cfg(any(feature = "player", feature = "artwork", feature = "visualizer"))]
             Incoming::StreamStart(start) => {
                 // The artwork object is handled first and leaves the player path alone: a
                 // `stream/start` with only an artwork object does not touch an open player stream.
                 #[cfg(feature = "artwork")]
                 self.artwork_stream_start(start.artwork.as_ref());
+                #[cfg(feature = "visualizer")]
+                self.visualizer_stream_start(start.visualizer.as_ref());
                 #[cfg(feature = "player")]
                 return self.handle_stream_start(start).await;
                 #[cfg(not(feature = "player"))]
                 Ok(())
             }
-            #[cfg(any(feature = "player", feature = "artwork"))]
+            #[cfg(any(feature = "player", feature = "artwork", feature = "visualizer"))]
             Incoming::StreamEnd(end) => {
+                #[cfg(feature = "visualizer")]
+                if names_role(
+                    end.roles.as_deref(),
+                    VISUALIZER_STREAM_ROLE,
+                    VISUALIZER_ROLE,
+                ) {
+                    self.visualizer_stream_end();
+                }
                 #[cfg(feature = "artwork")]
                 if names_role(end.roles.as_deref(), ARTWORK_STREAM_ROLE, ARTWORK_ROLE) {
                     self.artwork_stream_end();
@@ -1585,10 +1615,22 @@ impl Session<'_> {
             }
             // A `stream/clear` without roles clears the player (and the visualizer), never artwork,
             // and one that names artwork explicitly is ignored: artwork has no buffer to clear.
-            #[cfg(feature = "player")]
-            Incoming::StreamClear(clear) if !affects_player(clear.roles.as_deref()) => Ok(()),
-            #[cfg(feature = "player")]
-            Incoming::StreamClear(clear) => self.handle_stream_clear(clear),
+            #[cfg(any(feature = "player", feature = "visualizer"))]
+            Incoming::StreamClear(clear) => {
+                #[cfg(feature = "visualizer")]
+                if names_role(
+                    clear.roles.as_deref(),
+                    VISUALIZER_STREAM_ROLE,
+                    VISUALIZER_ROLE,
+                ) {
+                    self.visualizer_stream_clear(clear.from_timestamp);
+                }
+                #[cfg(feature = "player")]
+                if affects_player(clear.roles.as_deref()) {
+                    return self.handle_stream_clear(clear);
+                }
+                Ok(())
+            }
             Incoming::ServerPairFinalize(_) => self.confirm_pairing(),
             Incoming::ServerUnpair(_) => self.handle_unpair().await,
             Incoming::PairAbort(abort) => self.handle_pairing_abort(abort),
@@ -1782,11 +1824,11 @@ impl Session<'_> {
         self.reconcile_removed(&removed);
         // A role that defines a state object must report it when it becomes active, and the server
         // sends none of its data before. The first report of a connection goes out below.
-        #[cfg(feature = "artwork")]
-        if self.state_sent && added.iter().any(|role| role == ARTWORK_ROLE) {
+        #[cfg(any(feature = "artwork", feature = "visualizer"))]
+        if self.state_sent && added.iter().any(|role| has_state_object(role)) {
             self.send_client_state().await?;
         }
-        #[cfg(not(feature = "artwork"))]
+        #[cfg(not(any(feature = "artwork", feature = "visualizer")))]
         let _ = added;
 
         // Only the player waits for the clock before its first `client/state`: a client that has
@@ -2461,11 +2503,19 @@ impl Session<'_> {
                 });
         #[cfg(not(feature = "artwork"))]
         let artwork = None;
+        #[cfg(feature = "visualizer")]
+        let visualizer = self
+            .config
+            .visualizer
+            .filter(|_| self.role_active(VISUALIZER_ROLE))
+            .map(visualizer_state);
+        #[cfg(not(feature = "visualizer"))]
+        let visualizer = None;
         let state = Incoming::ClientState(ClientState {
             available: true,
             player,
             artwork,
-            visualizer: None,
+            visualizer,
         });
         self.send_json(&state).await
     }
@@ -3035,6 +3085,70 @@ impl Session<'_> {
         Ok(())
     }
 
+    /// Opens or updates the visualizer stream from the object of a `stream/start`.
+    ///
+    /// The specification has a connection without the `playback` activity ignore the object, and
+    /// so does an inactive role. An in-place announcement replaces the types and keeps the frames
+    /// already delivered.
+    #[cfg(feature = "visualizer")]
+    fn visualizer_stream_start(&mut self, start: Option<&StreamStartVisualizer>) {
+        let Some(start) = start else {
+            return;
+        };
+        if !self.role_active(VISUALIZER_ROLE) || !self.playback_declared {
+            return;
+        }
+        let stream = VisualizerStream::from_start(start);
+        self.visualizer = Some(stream);
+        self.emit(Event::VisualizerStart(stream));
+    }
+
+    /// Ends the visualizer stream if one is open.
+    #[cfg(feature = "visualizer")]
+    fn visualizer_stream_end(&mut self) {
+        if self.visualizer.take().is_some() {
+            self.emit(Event::VisualizerEnd);
+        }
+    }
+
+    /// Reports a `stream/clear` that reaches an open visualizer stream.
+    #[cfg(feature = "visualizer")]
+    fn visualizer_stream_clear(&mut self, from_timestamp: Option<i64>) {
+        if self.visualizer.is_some() {
+            self.emit(Event::VisualizerClear { from_timestamp });
+        }
+    }
+
+    /// Handles one binary visualization message.
+    ///
+    /// The message-level check runs whenever this build has the role: a message shorter than its
+    /// header closes the connection, active or not. A frame is reported only for an open stream
+    /// that carries it, with a clock estimate to place it, and while its moment is still ahead:
+    /// the specification never renders stale visualization data.
+    #[cfg(feature = "visualizer")]
+    fn handle_visualizer(&mut self, id: u8, body: &[u8]) -> Result<()> {
+        let mut message = Vec::with_capacity(body.len() + 1);
+        message.push(id);
+        message.extend_from_slice(body);
+        let Some(frame) = VisualizerFrame::parse(&message)? else {
+            return Ok(());
+        };
+        let Some(stream) = self.visualizer else {
+            return Ok(());
+        };
+        if !self.role_active(VISUALIZER_ROLE) {
+            return Ok(());
+        }
+        match self.clock.client_time_us(frame.timestamp_us) {
+            Some(local_us) if local_us > now_us() => {}
+            _ => return Ok(()),
+        }
+        if let Some(frame) = stream.admit(frame) {
+            self.emit(Event::Visualizer(frame));
+        }
+        Ok(())
+    }
+
     /// Drops the state of every role that is no longer active.
     ///
     /// Role removal happens through an explicit new set, through the implicit clear when an
@@ -3069,11 +3183,16 @@ impl Session<'_> {
                 self.color.clear();
                 self.emit(Event::ColorCleared);
             }
+            #[cfg(feature = "visualizer")]
+            if role == VISUALIZER_ROLE {
+                self.visualizer_stream_end();
+            }
             #[cfg(not(any(
                 feature = "controller",
                 feature = "metadata",
                 feature = "artwork",
-                feature = "color"
+                feature = "color",
+                feature = "visualizer"
             )))]
             let _ = role;
         }
@@ -3189,7 +3308,7 @@ impl Session<'_> {
     }
 
     /// Publishes the clock offset for [`ControlHandle::server_time_us`](crate::ControlHandle).
-    #[cfg(feature = "metadata")]
+    #[cfg(any(feature = "metadata", feature = "visualizer"))]
     fn publish_server_clock(&self) {
         self.server_clock.send_replace(self.clock.offset_us());
     }
@@ -3640,7 +3759,8 @@ impl Session<'_> {
         feature = "controller",
         feature = "metadata",
         feature = "artwork",
-        feature = "color"
+        feature = "color",
+        feature = "visualizer"
     ))]
     fn role_active(&self, role: &str) -> bool {
         self.active_roles.iter().any(|active| active == role)
@@ -3688,6 +3808,10 @@ impl Session<'_> {
         }
         #[cfg(feature = "color")]
         if self.role_active(COLOR_ROLE) {
+            return true;
+        }
+        #[cfg(feature = "visualizer")]
+        if self.role_active(VISUALIZER_ROLE) {
             return true;
         }
         self.player_active()
@@ -3942,6 +4066,41 @@ pub(crate) async fn reject_concurrent(
     Ok(())
 }
 
+/// Whether `role` is one beside the player that reports an object in `client/state`.
+#[cfg(any(feature = "artwork", feature = "visualizer"))]
+fn has_state_object(role: &str) -> bool {
+    #[cfg(feature = "artwork")]
+    let artwork = role == ARTWORK_ROLE;
+    #[cfg(not(feature = "artwork"))]
+    let artwork = false;
+    #[cfg(feature = "visualizer")]
+    let visualizer = role == VISUALIZER_ROLE;
+    #[cfg(not(feature = "visualizer"))]
+    let visualizer = false;
+    artwork || visualizer
+}
+
+/// The `visualizer` object of `client/state` for a configured request.
+#[cfg(feature = "visualizer")]
+fn visualizer_state(config: VisualizerConfig) -> syncspin_core::messages::VisualizerState {
+    let types = [
+        (config.beat, "beat"),
+        (config.loudness, "loudness"),
+        (config.f_peak, "f_peak"),
+        (config.spectrum.is_some(), "spectrum"),
+        (config.peak, "peak"),
+    ]
+    .into_iter()
+    .filter(|(wanted, _)| *wanted)
+    .map(|(_, name)| name.to_owned())
+    .collect();
+    syncspin_core::messages::VisualizerState {
+        types,
+        rate_max: config.rate_max,
+        spectrum: config.spectrum,
+    }
+}
+
 /// Builds the `client/hello` the client announces itself with.
 ///
 /// The unpaired-access value is read here, from the atomic the whole connection shares: the hello
@@ -3984,6 +4143,14 @@ fn client_hello(config: &ClientConfig, unpaired_access: &AtomicBool, offer: Offe
         unpaired_access: UnpairedAccess {
             enabled: unpaired_access.load(Ordering::Relaxed),
         },
+        #[cfg(feature = "visualizer")]
+        visualizer_support: config
+            .visualizer
+            .filter(|_| offer.visualizer)
+            .map(|visualizer| syncspin_core::messages::VisualizerSupport {
+                buffer_capacity: visualizer.buffer_capacity,
+            }),
+        #[cfg(not(feature = "visualizer"))]
         visualizer_support: None,
     })
 }
@@ -4302,7 +4469,7 @@ fn admits_pairing(activate: &ServerActivate) -> Result<Option<PairingActivation>
 /// role names in these messages as bare `'player'`, `'artwork'` and `'visualizer'`, while
 /// `server/activate` uses the versioned form (`player@v1`). Both spellings are accepted for every
 /// family so a server that reuses the versioned identifier is not silently ignored.
-#[cfg(any(feature = "player", feature = "artwork"))]
+#[cfg(any(feature = "player", feature = "artwork", feature = "visualizer"))]
 fn names_role(roles: Option<&[String]>, family: &str, versioned: &str) -> bool {
     match roles {
         None => true,
@@ -4866,6 +5033,8 @@ mod tests {
             artwork_channels: Vec::new(),
             #[cfg(feature = "artwork")]
             max_artwork_bytes: crate::DEFAULT_MAX_ARTWORK_BYTES,
+            #[cfg(feature = "visualizer")]
+            visualizer: None,
         }
     }
 
@@ -4886,7 +5055,7 @@ mod tests {
         control: Option<mpsc::UnboundedReceiver<ControlRequest>>,
     ) -> Session<'a> {
         let estimator = BufferEstimator::new(config.min_buffer_ms);
-        #[cfg(feature = "metadata")]
+        #[cfg(any(feature = "metadata", feature = "visualizer"))]
         let server_clock: &'a watch::Sender<Option<i64>> =
             Box::leak(Box::new(watch::channel(None).0));
         Session {
@@ -4950,7 +5119,9 @@ mod tests {
             artwork: Artwork::new(&config.artwork_channels, config.max_artwork_bytes),
             #[cfg(feature = "color")]
             color: Pending::new(),
-            #[cfg(feature = "metadata")]
+            #[cfg(feature = "visualizer")]
+            visualizer: None,
+            #[cfg(any(feature = "metadata", feature = "visualizer"))]
             server_clock,
             playback: PlaybackState::default(),
             server_id: SERVER_ID.to_owned(),

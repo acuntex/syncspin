@@ -261,10 +261,11 @@ it found and passes one URL to `connect`, which the spec leaves implementation-d
   the content and writes the frames; the crate owns the connection, clock, group and wire.
 - **Several groups.** One group per server. An unavailable member stays in it and simply receives no
   audio; there is no solo group and no `switch` command cycle.
-- **Roles.** `player@v1`, `controller@v1` and `metadata@v1`, `artwork@v1` and `color@v1` in a client
-  built with the `artwork` and `color` features. There are no other role versions and no
-  `visualizer` or `source` role. Artwork channels are configured when the client starts; there is no call to change them on a
-  live connection, and the server crate does not serve artwork.
+- **Roles.** `player@v1`, `controller@v1` and `metadata@v1`, `artwork@v1`, `color@v1` and
+  `visualizer@v1` in a client built with the `artwork`, `color` and `visualizer` features. There are
+  no other role versions and no `source` role. Artwork channels and the visualizer request are
+  configured when the client starts; there is no call to change them on a live connection, and the
+  server crate serves neither artwork nor visualization data.
 - **Discovery persistence.** Both crates browse and advertise, but the client does not persist the
   server it last admitted with `playback`, and the server keeps operator approval for its lifetime
   only. A restart asks the operator again.
@@ -334,13 +335,14 @@ while let Some(event) = events.next().await {
 
 The client crate has cargo features for the roles it takes part in:
 
-| Feature      | Default | What it compiles in                                                                    |
-| ------------ | ------- | -------------------------------------------------------------------------------------- |
-| `player`     | on      | `Sink`, the playout queue, `connect`, the volume and mute controls and stream events   |
-| `controller` | on      | the transport and seek controls and the group's controller state                       |
-| `metadata`   | on      | the now-playing track                                                                  |
-| `artwork`    | off     | artwork images for the channels the host configures (`ClientConfig::artwork_channels`) |
-| `color`      | off     | the colors the server derives from the audio, delivered at their timestamp             |
+| Feature      | Default | What it compiles in                                                                                                                                       |
+| ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `player`     | on      | `Sink`, the playout queue, `connect`, the volume and mute controls and stream events                                                                      |
+| `controller` | on      | the transport and seek controls and the group's controller state                                                                                          |
+| `metadata`   | on      | the now-playing track                                                                                                                                     |
+| `artwork`    | off     | artwork images for the channels the host configures (`ClientConfig::artwork_channels`)                                                                    |
+| `color`      | off     | the colors the server derives from the audio, delivered at their timestamp                                                                                |
+| `visualizer` | off     | beats, loudness and spectrum (`ClientConfig::visualizer`), delivered on arrival, ahead of their time, with `ControlHandle::instant_at` for the local time |
 
 A consumer with `default-features = false` gets none of them and has to name the roles it wants; a
 build with no role at all has nothing to offer, so `connect_headless` and `advertise_headless` return

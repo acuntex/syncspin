@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
+#[cfg(feature = "visualizer")]
+use syncspin_core::messages::VisualizerSpectrum;
 
 use anyhow::{Result, bail};
 use syncspin_core::noise::Identity;
@@ -458,6 +460,52 @@ pub struct ClientConfig {
     /// lowers it to bound memory.
     #[cfg(feature = "artwork")]
     pub max_artwork_bytes: usize,
+    /// What the client asks the server to stream for the visualizer role, or `None` (the default),
+    /// which leaves the role unoffered.
+    ///
+    /// Frames are reported on arrival, ahead of their time, in the same unbounded queue as every
+    /// other event, so drain the event stream promptly.
+    #[cfg(feature = "visualizer")]
+    pub visualizer: Option<VisualizerConfig>,
+}
+
+/// The visualization data a client asks for.
+///
+/// Start from [`VisualizerConfig::default`], which asks for nothing, and switch on what the host
+/// draws.
+#[cfg(feature = "visualizer")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VisualizerConfig {
+    /// Musical beats; only a server that analyses its audio sends them.
+    pub beat: bool,
+    /// Overall loudness.
+    pub loudness: bool,
+    /// The dominant frequency.
+    pub f_peak: bool,
+    /// Onsets.
+    pub peak: bool,
+    /// A spectrum with this layout.
+    pub spectrum: Option<VisualizerSpectrum>,
+    /// Most loudness, f_peak and spectrum frames per second, each type counted on its own; above
+    /// zero.
+    pub rate_max: u32,
+    /// Most bytes of not-yet-due visualizer messages the server may have in flight; above zero.
+    pub buffer_capacity: u32,
+}
+
+#[cfg(feature = "visualizer")]
+impl Default for VisualizerConfig {
+    fn default() -> Self {
+        Self {
+            beat: false,
+            loudness: false,
+            f_peak: false,
+            peak: false,
+            spectrum: None,
+            rate_max: 30,
+            buffer_capacity: 64 * 1024,
+        }
+    }
 }
 
 /// Default for [`ClientConfig::max_artwork_bytes`]: 8 MiB.
@@ -538,6 +586,8 @@ impl fmt::Debug for ClientConfig {
         // `Inbound`'s format does the same for the backend it holds.
         #[cfg(feature = "discovery")]
         debug.field("inbound", &self.inbound);
+        #[cfg(feature = "visualizer")]
+        debug.field("visualizer", &self.visualizer);
         debug.finish()
     }
 }
@@ -607,7 +657,17 @@ impl ClientConfig {
             artwork_channels: Vec::new(),
             #[cfg(feature = "artwork")]
             max_artwork_bytes: DEFAULT_MAX_ARTWORK_BYTES,
+            #[cfg(feature = "visualizer")]
+            visualizer: None,
         }
+    }
+
+    /// Asks for visualization data; see [`ClientConfig::visualizer`].
+    #[cfg(feature = "visualizer")]
+    #[must_use]
+    pub fn with_visualizer(mut self, visualizer: VisualizerConfig) -> Self {
+        self.visualizer = Some(visualizer);
+        self
     }
 
     /// Sets the artwork channels; see [`ClientConfig::artwork_channels`].
@@ -657,6 +717,19 @@ impl ClientConfig {
                 .any(|channel| channel.width == 0 || channel.height == 0)
             {
                 bail!("ClientConfig::artwork_channels has a channel with a zero width or height");
+            }
+        }
+        #[cfg(feature = "visualizer")]
+        if let Some(visualizer) = &self.visualizer {
+            if visualizer.rate_max == 0 || visualizer.buffer_capacity == 0 {
+                bail!("ClientConfig::visualizer has a zero rate_max or buffer_capacity");
+            }
+            if let Some(spectrum) = &visualizer.spectrum
+                && (spectrum.n_disp_bins == 0 || spectrum.f_min >= spectrum.f_max)
+            {
+                bail!(
+                    "ClientConfig::visualizer has a spectrum without bins or with an empty range"
+                );
             }
         }
         if self.player_name.trim().is_empty() {
@@ -794,6 +867,8 @@ mod tests {
             artwork_channels: Vec::new(),
             #[cfg(feature = "artwork")]
             max_artwork_bytes: crate::DEFAULT_MAX_ARTWORK_BYTES,
+            #[cfg(feature = "visualizer")]
+            visualizer: None,
         }
     }
 
@@ -1166,5 +1241,51 @@ mod tests {
             ..channel
         })];
         assert!(config.validate().is_err(), "a zero height");
+    }
+
+    #[cfg(feature = "visualizer")]
+    #[test]
+    fn visualizer_config_is_validated() {
+        use syncspin_core::messages::SpectrumScale;
+
+        let spectrum = VisualizerSpectrum {
+            n_disp_bins: 8,
+            scale: SpectrumScale::Lin,
+            f_min: 20,
+            f_max: 200,
+        };
+        let base = VisualizerConfig {
+            spectrum: Some(spectrum),
+            ..VisualizerConfig::default()
+        };
+        let mut config = valid().with_visualizer(base);
+        config.validate().expect("the base request is valid");
+        for bad in [
+            VisualizerConfig {
+                rate_max: 0,
+                ..base
+            },
+            VisualizerConfig {
+                buffer_capacity: 0,
+                ..base
+            },
+            VisualizerConfig {
+                spectrum: Some(VisualizerSpectrum {
+                    n_disp_bins: 0,
+                    ..spectrum
+                }),
+                ..base
+            },
+            VisualizerConfig {
+                spectrum: Some(VisualizerSpectrum {
+                    f_min: 200,
+                    ..spectrum
+                }),
+                ..base
+            },
+        ] {
+            config.visualizer = Some(bad);
+            assert!(config.validate().is_err(), "{bad:?}");
+        }
     }
 }
