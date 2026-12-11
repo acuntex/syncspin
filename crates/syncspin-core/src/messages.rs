@@ -1275,8 +1275,10 @@ impl VisualizerFrame {
             },
             (3, bins) if !bins.is_empty() && bins.len().is_multiple_of(2) => {
                 VisualizerData::Spectrum(
-                    bins.chunks_exact(2)
-                        .map(|bin| u16::from_be_bytes([bin[0], bin[1]]))
+                    bins.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|&bin| u16::from_be_bytes(bin))
                         .collect(),
                 )
             }
