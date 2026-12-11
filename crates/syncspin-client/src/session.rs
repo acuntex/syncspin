@@ -4070,14 +4070,14 @@ pub(crate) async fn reject_concurrent(
 #[cfg(any(feature = "artwork", feature = "visualizer"))]
 fn has_state_object(role: &str) -> bool {
     #[cfg(feature = "artwork")]
-    if role == ARTWORK_ROLE {
-        return true;
-    }
+    let artwork = role == ARTWORK_ROLE;
+    #[cfg(not(feature = "artwork"))]
+    let artwork = false;
     #[cfg(feature = "visualizer")]
-    if role == VISUALIZER_ROLE {
-        return true;
-    }
-    false
+    let visualizer = role == VISUALIZER_ROLE;
+    #[cfg(not(feature = "visualizer"))]
+    let visualizer = false;
+    artwork || visualizer
 }
 
 /// The `visualizer` object of `client/state` for a configured request.
