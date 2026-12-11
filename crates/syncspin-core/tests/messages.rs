@@ -13,9 +13,10 @@ use syncspin_core::messages::{
     GroupUpdate, Incoming, MAX_ARTWORK_MESSAGE_LEN, NOISE_SUITE, NoiseHandshake, PROTOCOL_VERSION,
     PairAbort, PairingPskMethod, PlayerState, PlayerSupport, ServerActivate, ServerCommand,
     ServerError, ServerHello, ServerInit, ServerPairAuth, ServerPairConfirm, ServerPairFinalize,
-    ServerPairInit, ServerState, ServerTime, ServerUnpair, StaticPairingCodeMethod, StreamClear,
-    StreamEnd, StreamStart, StreamStartArtwork, StreamStartPlayer, SupportedFormat,
-    SupportedPairMethods, UnpairedAccess,
+    ServerPairInit, ServerState, ServerTime, ServerUnpair, SpectrumScale, StaticPairingCodeMethod,
+    StreamClear, StreamEnd, StreamStart, StreamStartArtwork, StreamStartPlayer,
+    StreamStartVisualizer, SupportedFormat, SupportedPairMethods, UnpairedAccess, VisualizerData,
+    VisualizerFrame, VisualizerSpectrum, VisualizerState, VisualizerSupport,
 };
 
 /// A payload whose first bytes differ, so a reassembled message is easy to verify.
@@ -189,6 +190,7 @@ fn client_hello_and_server_hello_roundtrip_on_the_wire() {
             dynamic_pairing_code: None,
         },
         unpaired_access: UnpairedAccess { enabled: true },
+        visualizer_support: None,
     };
 
     let json = serde_json::to_string(&Incoming::ClientHello(hello.clone())).unwrap();
@@ -1197,6 +1199,7 @@ fn parse_accepts_every_message_this_revision_implements() {
             player_support: None,
             supported_pair_methods: SupportedPairMethods::default(),
             unpaired_access: UnpairedAccess::default(),
+            visualizer_support: None,
         }),
         Incoming::ServerActivate(ServerActivate::default()),
         Incoming::GroupUpdate(GroupUpdate {
@@ -1835,6 +1838,7 @@ fn the_artwork_object_of_stream_start_roundtrips_and_is_omitted_when_absent() {
                 height: Some(20),
             }],
         }),
+        visualizer: None,
     };
     let json = serde_json::to_value(Incoming::StreamStart(start.clone())).unwrap();
     assert_eq!(
@@ -1983,5 +1987,122 @@ fn malformed_artwork_messages_are_rejected() {
 fn only_ids_8_to_11_are_artwork_ids() {
     for id in 0..=255u8 {
         assert_eq!(ArtworkMessage::is_artwork_id(id), (8..=11).contains(&id));
+    }
+}
+
+#[test]
+fn visualizer_objects_use_the_spec_names() {
+    let spectrum = VisualizerSpectrum {
+        n_disp_bins: 16,
+        scale: SpectrumScale::Mel,
+        f_min: 40,
+        f_max: 16_000,
+    };
+    let state = ClientState {
+        available: true,
+        visualizer: Some(VisualizerState {
+            types: vec!["beat".to_owned(), "spectrum".to_owned()],
+            rate_max: 30,
+            spectrum: Some(spectrum),
+        }),
+        ..ClientState::default()
+    };
+    assert_eq!(
+        serde_json::to_string(&state).unwrap(),
+        r#"{"available":true,"visualizer":{"types":["beat","spectrum"],"rate_max":30,"spectrum":{"n_disp_bins":16,"scale":"mel","f_min":40,"f_max":16000}}}"#
+    );
+    let absent = serde_json::to_string(&ClientState::default()).unwrap();
+    assert!(!absent.contains("visualizer"), "{absent}");
+
+    let support = VisualizerSupport {
+        buffer_capacity: 65_536,
+    };
+    let hello: ClientHello = serde_json::from_str(
+        r#"{"name":"n","supported_roles":["visualizer@v1"],"visualizer@v1_support":{"buffer_capacity":65536},"supported_pair_methods":{},"unpaired_access":{"enabled":false}}"#,
+    )
+    .unwrap();
+    assert_eq!(hello.visualizer_support, Some(support));
+    let written = serde_json::to_string(&hello).unwrap();
+    assert!(
+        written.contains(r#""visualizer@v1_support":{"buffer_capacity":65536}"#),
+        "{written}"
+    );
+
+    let text = r#"{"server_transmitted":1,"visualizer":{"types":["beat"],"rate_max":30,"tracks_downbeats":true}}"#;
+    let start: StreamStart = serde_json::from_str(text).unwrap();
+    assert_eq!(
+        start.visualizer,
+        Some(StreamStartVisualizer {
+            types: vec!["beat".to_owned()],
+            rate_max: 30,
+            tracks_downbeats: Some(true),
+            spectrum: None,
+        })
+    );
+    assert_eq!(serde_json::to_string(&start).unwrap(), text);
+}
+
+fn visualizer_message(id: u8, timestamp_us: i64, data: &[u8]) -> Vec<u8> {
+    let mut message = vec![id];
+    message.extend_from_slice(&timestamp_us.to_be_bytes());
+    message.extend_from_slice(data);
+    message
+}
+
+fn visualizer_data(id: u8, data: &[u8]) -> Option<VisualizerData> {
+    VisualizerFrame::parse(&visualizer_message(id, 42, data))
+        .unwrap()
+        .map(|frame| frame.data)
+}
+
+#[test]
+fn visualizer_frames_parse() {
+    assert_eq!(
+        VisualizerFrame::parse(&visualizer_message(16, -42, &[0x12, 0x34])).unwrap(),
+        Some(VisualizerFrame {
+            timestamp_us: -42,
+            data: VisualizerData::Loudness(0x1234),
+        })
+    );
+    assert_eq!(
+        visualizer_data(17, &[0xFF]),
+        Some(VisualizerData::Beat { downbeat: true })
+    );
+    assert_eq!(
+        visualizer_data(17, &[0xFE]),
+        Some(VisualizerData::Beat { downbeat: false })
+    );
+    assert_eq!(
+        visualizer_data(18, &[0x01, 0x00, 0, 5]),
+        Some(VisualizerData::FPeak {
+            frequency_hz: 256,
+            amplitude: 5,
+        })
+    );
+    assert_eq!(
+        visualizer_data(19, &[0, 1, 0, 2]),
+        Some(VisualizerData::Spectrum(vec![1, 2]))
+    );
+    assert_eq!(visualizer_data(20, &[7]), Some(VisualizerData::Peak(7)));
+}
+
+#[test]
+fn malformed_visualizer_frames() {
+    assert!(VisualizerFrame::parse(&[16; 8]).is_err());
+    assert!(VisualizerFrame::parse(&visualizer_message(21, 0, &[0])).is_err());
+    assert!(VisualizerFrame::is_visualizer_id(16));
+    assert!(VisualizerFrame::is_visualizer_id(20));
+    assert!(!VisualizerFrame::is_visualizer_id(15));
+    assert!(!VisualizerFrame::is_visualizer_id(21));
+    for (id, data) in [
+        (16, &[1][..]),
+        (16, &[1, 2, 3][..]),
+        (17, &[][..]),
+        (18, &[0, 1, 0][..]),
+        (19, &[][..]),
+        (19, &[0, 1, 0][..]),
+        (20, &[1, 2][..]),
+    ] {
+        assert_eq!(visualizer_data(id, data), None, "id {id}, {data:?}");
     }
 }

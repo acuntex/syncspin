@@ -2465,6 +2465,7 @@ impl Session<'_> {
             available: true,
             player,
             artwork,
+            visualizer: None,
         });
         self.send_json(&state).await
     }
@@ -3983,6 +3984,7 @@ fn client_hello(config: &ClientConfig, unpaired_access: &AtomicBool, offer: Offe
         unpaired_access: UnpairedAccess {
             enabled: unpaired_access.load(Ordering::Relaxed),
         },
+        visualizer_support: None,
     })
 }
 

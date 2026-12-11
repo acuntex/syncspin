@@ -41,6 +41,10 @@ pub const ARTWORK_ID_BASE: u8 = 8;
 /// Number of artwork channels a client can have, and so of artwork binary message ids.
 pub const MAX_ARTWORK_CHANNELS: usize = 4;
 
+/// Binary message id of the first visualizer type, `loudness`; `beat`, `f_peak`, `spectrum` and
+/// `peak` follow.
+pub const VISUALIZER_ID_BASE: u8 = 16;
+
 /// Largest artwork binary message, id byte included, that fits in one Noise transport message.
 pub const MAX_ARTWORK_MESSAGE_LEN: usize = 65_519;
 
@@ -230,6 +234,13 @@ pub struct ClientHello {
         skip_serializing_if = "Option::is_none"
     )]
     pub player_support: Option<PlayerSupport>,
+    /// Visualizer capabilities; present exactly when `visualizer@v1` is listed.
+    #[serde(
+        rename = "visualizer@v1_support",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub visualizer_support: Option<VisualizerSupport>,
     /// Pairing methods the client currently offers.
     pub supported_pair_methods: SupportedPairMethods,
     /// Whether the client currently admits unpaired access.
@@ -598,6 +609,9 @@ pub struct ClientState {
     /// Artwork state; present exactly when the `artwork` role is active.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<ArtworkState>,
+    /// Visualizer request; present exactly when the `visualizer` role is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visualizer: Option<VisualizerState>,
 }
 
 /// The `progress` object of [`Metadata`]. Times and durations are milliseconds.
@@ -791,6 +805,10 @@ pub struct StreamStart {
     /// Artwork channels of the stream; present exactly when the `artwork` role is active.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artwork: Option<StreamStartArtwork>,
+    /// Visualizer configuration of the stream; present exactly when the `visualizer` role is
+    /// active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visualizer: Option<StreamStartVisualizer>,
 }
 
 /// `stream/clear`: drops buffered data without ending the stream.
@@ -1119,6 +1137,156 @@ impl<'a> ArtworkMessage<'a> {
             Self::Cancel { .. } => {}
         }
         message
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Visualizer
+// ---------------------------------------------------------------------------
+
+/// The `visualizer@v1_support` object of [`ClientHello`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualizerSupport {
+    /// Most bytes of visualizer messages with a future timestamp the client buffers.
+    pub buffer_capacity: u32,
+}
+
+/// Frequency scale of the display bins of a spectrum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpectrumScale {
+    /// The HTK mel scale.
+    Mel,
+    /// Base-10 logarithm of the frequency.
+    Log,
+    /// Linear in frequency.
+    Lin,
+}
+
+/// The `spectrum` object of a visualizer request or stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualizerSpectrum {
+    /// Number of display bins, at least 1.
+    pub n_disp_bins: u32,
+    /// How the bins divide the range.
+    pub scale: SpectrumScale,
+    /// Lower end of the range in hertz.
+    pub f_min: u32,
+    /// Upper end of the range in hertz, above `f_min`.
+    pub f_max: u32,
+}
+
+/// The `visualizer` object of [`ClientState`]: what the client asks the server to stream.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualizerState {
+    /// Requested data types: `beat`, `loudness`, `f_peak`, `spectrum`, `peak`.
+    pub types: Vec<String>,
+    /// Most periodic frames per second per type, above zero.
+    pub rate_max: u32,
+    /// Spectrum layout; required when `types` names `spectrum`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectrum: Option<VisualizerSpectrum>,
+}
+
+/// The `visualizer` object of [`StreamStart`]: what the server streams.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamStartVisualizer {
+    /// Data types of the stream, a subset of the requested ones.
+    pub types: Vec<String>,
+    /// Most periodic frames per second per type.
+    pub rate_max: u32,
+    /// Whether beats mark the start of a bar; present exactly when `types` names `beat`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracks_downbeats: Option<bool>,
+    /// Spectrum layout; present exactly when `types` names `spectrum`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectrum: Option<VisualizerSpectrum>,
+}
+
+/// The data of one visualizer binary message.
+///
+/// Levels run from 0 (-60 dB or less) to 65535 (0 dB).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum VisualizerData {
+    /// A musical beat.
+    Beat {
+        /// Whether the beat starts a bar; meaningful only when the stream tracks downbeats.
+        downbeat: bool,
+    },
+    /// Overall K-weighted loudness.
+    Loudness(u16),
+    /// The dominant frequency.
+    FPeak {
+        /// Frequency in hertz; zero when there is no peak.
+        frequency_hz: u16,
+        /// Level of the peak.
+        amplitude: u16,
+    },
+    /// Levels of the display bins, from low to high frequency.
+    Spectrum(Vec<u16>),
+    /// An onset, with its strength.
+    Peak(u8),
+}
+
+/// One visualizer binary message, ids [`VISUALIZER_ID_BASE`] to `VISUALIZER_ID_BASE + 4`.
+///
+/// The layout is `[id][timestamp: i64]` followed by the data of the id's type, big-endian.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VisualizerFrame {
+    /// Server clock time in microseconds at which the audio described here is heard.
+    pub timestamp_us: i64,
+    /// What happens then.
+    pub data: VisualizerData,
+}
+
+impl VisualizerFrame {
+    /// Whether `id` is a visualizer binary message id this revision defines.
+    pub fn is_visualizer_id(id: u8) -> bool {
+        (VISUALIZER_ID_BASE..VISUALIZER_ID_BASE + 5).contains(&id)
+    }
+
+    /// Parses one complete visualizer binary message, id byte included.
+    ///
+    /// `Ok(None)` is a message whose data does not have the length of its type, which a receiver
+    /// ignores.
+    ///
+    /// # Errors
+    /// Returns an error for an id outside the defined range and for a message shorter than 9
+    /// bytes, which the specification makes a protocol error.
+    pub fn parse(message: &[u8]) -> Result<Option<Self>> {
+        let Some((&id, rest)) = message.split_first() else {
+            bail!("empty binary message");
+        };
+        if !Self::is_visualizer_id(id) {
+            bail!("binary message id {id} is not a visualizer message");
+        }
+        let Some((timestamp, data)) = rest.split_first_chunk::<8>() else {
+            bail!("visualizer message shorter than 9 bytes");
+        };
+        let data = match (id - VISUALIZER_ID_BASE, data) {
+            (0, &[high, low]) => VisualizerData::Loudness(u16::from_be_bytes([high, low])),
+            (1, &[flags]) => VisualizerData::Beat {
+                downbeat: flags & 1 != 0,
+            },
+            (2, &[f0, f1, a0, a1]) => VisualizerData::FPeak {
+                frequency_hz: u16::from_be_bytes([f0, f1]),
+                amplitude: u16::from_be_bytes([a0, a1]),
+            },
+            (3, bins) if !bins.is_empty() && bins.len().is_multiple_of(2) => {
+                VisualizerData::Spectrum(
+                    bins.chunks_exact(2)
+                        .map(|bin| u16::from_be_bytes([bin[0], bin[1]]))
+                        .collect(),
+                )
+            }
+            (4, &[strength]) => VisualizerData::Peak(strength),
+            _ => return Ok(None),
+        };
+        Ok(Some(Self {
+            timestamp_us: i64::from_be_bytes(*timestamp),
+            data,
+        }))
     }
 }
 

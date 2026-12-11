@@ -149,6 +149,7 @@ fn client_hello_with(formats: Vec<SupportedFormat>, buffer_capacity: u64) -> Inc
         }),
         supported_pair_methods: SupportedPairMethods::default(),
         unpaired_access: UnpairedAccess { enabled: true },
+        visualizer_support: None,
     })
 }
 
