@@ -68,4 +68,5 @@ the final text to the user in the question dialog and post it only after their y
   exist already (`AGENTS.md`, "Plans"): ask before pushing.
 - Record the rounds in the "Review loop" section of the pull request description, one line per round: severity counts,
   what was fixed or dropped, and the follow-up issues.
-- Commit fixes as new commits (the pull request is squashed; never force push).
+- Commit fixes as new commits; while the pull request is draft they may be folded into their commit instead
+  (`AGENTS.md`, "Formats").

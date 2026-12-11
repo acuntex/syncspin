@@ -118,6 +118,9 @@ reviews and merges.
 - Commit message and pull request title: Conventional Commits, checked by `scripts/check-commit-msg.sh`.
 - Branch: `<type>/<short-description>`. No commit goes to `main` directly; `main` requires its CI checks, also for
   administrators.
+- Commit hygiene: while the pull request is draft, you may rewrite the commits of your own feature branch, for a history
+  that is easier to follow or to remove content that should not be there (force push: see Security). After it is marked
+  ready, fix with new commits.
 - Create pull requests as draft. `gh pr create --body` does not apply the template, so copy the headings and order of
   `.github/pull_request_template.md` into the description, filled in.
 - Check CI at sensible intervals until it finishes. Fix failures under the review loop rules; stop and ask the user if a
@@ -186,11 +189,13 @@ reviews and merges.
 ## Security
 
 - Never use, print, store or commit real credentials, tokens or keys. Use placeholders in examples and tests.
-- A secret was committed: stop and tell the user. If it exists only in local commits, rewrite them and do not push it.
-  If it was pushed, it counts as leaked: tell the user so the value is revoked (force pushes are denied; the maintainer
-  decides how to clean the branch).
+- A secret was committed: tell the user, and stop if the pull request is ready. If it exists only in local commits,
+  rewrite them and do not push it. While the pull request is draft, remove it by rewriting the commits, never by a
+  follow-up commit. If it was pushed, it counts as leaked even after the rewrite, because GitHub can still serve the old
+  commits: tell the user so the value is revoked.
 - A failing secret scan is a stop sign: never bypass it, also not with `[ci skip]` or `--no-verify`.
 - Hanging pipeline (pending, no runner, infrastructure error): stop and ask the user. Never disable a required check or
   any other protection to get past it.
-- Push only as `git push [-u] <remote> <branch>`; never force. `.claude/settings.json` blocks the risky forms as a
-  convenience; branch protection of `main` is the enforcement.
+- Push only as `git push [-u] [--force-with-lease] <remote> <branch>`; force only as `--force-with-lease` to your own
+  feature branch while the pull request is draft. `.claude/settings.json` blocks the risky forms as a convenience;
+  branch protection of `main` is the enforcement.

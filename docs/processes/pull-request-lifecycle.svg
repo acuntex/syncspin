@@ -39,14 +39,14 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-
 <text class="lb" x="774" y="69">user's yes</text>
 
 <path class="arr" d="M350 54 V32 H410 V51" marker-end="url(#a)"/>
-<text class="lb" x="380" y="20">secret: stop, tell the user</text>
+<text class="lb" x="380" y="20">secret: rewrite, tell the user</text>
 <path class="arr" d="M870 54 V32 H930 V51" marker-end="url(#a)"/>
 <text class="lb" x="910" y="20">change requests: new commits</text>
 
 <line class="arr" x1="330" y1="106" x2="270" y2="201" marker-end="url(#a)"/>
 <text class="lb en" x="292" y="148">failed</text>
 <line class="arr" x1="310" y1="204" x2="370" y2="109" marker-end="url(#a)"/>
-<text class="lb st" x="346" y="168">new commit,</text>
+<text class="lb st" x="346" y="168">commit,</text>
 <text class="lb st" x="346" y="181">push again</text>
 
 <line class="arr" x1="455" y1="106" x2="478" y2="201" marker-end="url(#a)"/>
