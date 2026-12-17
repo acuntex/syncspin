@@ -681,6 +681,42 @@ struct LateAudioWindow {
     dropped: u64,
 }
 
+/// What the sink has not been told it missed, see [`Sink::skipped`].
+#[cfg(feature = "player")]
+#[derive(Debug, Default)]
+struct Skip {
+    /// A frame was written since the stream started or since the last flush.
+    wrote: bool,
+    /// Server timestamp of the first frame dropped since the last report.
+    from_us: Option<i64>,
+}
+
+#[cfg(feature = "player")]
+impl Skip {
+    /// Notes a dropped frame; before the first write there is no timeline to fall behind.
+    fn dropped(&mut self, server_us: i64) {
+        if self.wrote {
+            self.from_us = Some(self.from_us.map_or(server_us, |from| from.min(server_us)));
+        }
+    }
+
+    /// Takes the span to report before the frame stamped `server_us` is written.
+    ///
+    /// A frame older than the gap leaves it pending.
+    fn take_before(&mut self, server_us: i64) -> Option<Duration> {
+        let from = self.from_us.filter(|from| *from < server_us)?;
+        self.from_us = None;
+        u64::try_from(server_us.saturating_sub(from))
+            .ok()
+            .map(Duration::from_micros)
+    }
+
+    /// Forgets the drops that a discard from `server_us` on covers.
+    fn discard_from(&mut self, server_us: i64) {
+        self.from_us = self.from_us.filter(|from| *from < server_us);
+    }
+}
+
 /// A running session.
 pub(crate) struct Session<'a> {
     transport: Transport,
@@ -736,6 +772,9 @@ pub(crate) struct Session<'a> {
     /// Drops not yet reported through [`Event::LateAudio`].
     #[cfg(feature = "player")]
     late_audio: LateAudioWindow,
+    /// Frames dropped between two writes, pending for the sink.
+    #[cfg(feature = "player")]
+    skip: Skip,
     /// Remaining `client/time` messages of the current burst (0 = no burst running).
     sync_remaining: usize,
     /// Deadline for the current burst, or `None` when no burst is running.
@@ -996,6 +1035,8 @@ pub(crate) async fn attempt(
         output_delay_poll_at: None,
         #[cfg(feature = "player")]
         late_audio: LateAudioWindow::default(),
+        #[cfg(feature = "player")]
+        skip: Skip::default(),
         sync_remaining: 0,
         burst_deadline: None,
         reply_deadline: None,
@@ -2666,6 +2707,7 @@ impl Session<'_> {
             self.record_drops(&[Dropped {
                 late_by: late,
                 count: 1,
+                server_us,
             }]);
             return;
         }
@@ -2700,11 +2742,17 @@ impl Session<'_> {
             if let Some(late) = now.checked_duration_since(write_at)
                 && late >= LATE_TOLERANCE
             {
+                // Noted at once: a later frame of this batch reports it before its write.
+                self.skip.dropped(queued.server_us);
                 dropped.push(Dropped {
                     late_by: late,
                     count: 1,
+                    server_us: queued.server_us,
                 });
                 continue;
+            }
+            if let Some(duration) = self.skip.take_before(queued.server_us) {
+                self.skip_sink(duration)?;
             }
             self.write_sink(queued.frame.as_frame(), queued.due)?;
         }
@@ -2738,6 +2786,7 @@ impl Session<'_> {
             return;
         }
         for drop in dropped {
+            self.skip.dropped(drop.server_us);
             self.late_audio.worst = self.late_audio.worst.max(drop.late_by);
             self.late_audio.dropped = self.late_audio.dropped.saturating_add(drop.count);
         }
@@ -2863,6 +2912,7 @@ impl Session<'_> {
     #[cfg(feature = "player")]
     fn flush_sink(&mut self) -> Result<()> {
         self.queue.clear();
+        self.skip = Skip::default();
         self.arm_playout();
         let Some(sink) = self.sink.as_mut() else {
             return Ok(());
@@ -2884,6 +2934,7 @@ impl Session<'_> {
     #[cfg(feature = "player")]
     fn discard_sink(&mut self, server_us: i64) -> Result<()> {
         self.queue.discard_from(server_us);
+        self.skip.discard_from(server_us);
         self.arm_playout();
         let due = self.playout_deadline(server_us);
         let Some(sink) = self.sink.as_mut() else {
@@ -2920,10 +2971,28 @@ impl Session<'_> {
             return Ok(());
         };
         match sink.write(frame, due) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                self.skip.wrote = true;
+                Ok(())
+            }
             Err(error) => {
                 self.sink_failed = true;
                 Err(error).context("the audio sink rejected a frame")
+            }
+        }
+    }
+
+    /// Reports skipped audio, recording a failure the caller has to treat as fatal.
+    #[cfg(feature = "player")]
+    fn skip_sink(&mut self, duration: Duration) -> Result<()> {
+        let Some(sink) = self.sink.as_mut() else {
+            return Ok(());
+        };
+        match sink.skipped(duration) {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.sink_failed = true;
+                Err(error).context("the audio sink rejected a skip")
             }
         }
     }
@@ -5091,6 +5160,8 @@ mod tests {
             output_delay_poll_at: None,
             #[cfg(feature = "player")]
             late_audio: LateAudioWindow::default(),
+            #[cfg(feature = "player")]
+            skip: Skip::default(),
             sync_remaining: 0,
             burst_deadline: None,
             reply_deadline: None,
@@ -5360,6 +5431,223 @@ mod tests {
             Some(after),
             "the playout timer must follow the re-mapped deadline"
         );
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum Call {
+        Write(u8),
+        Skipped(u64),
+    }
+
+    /// Records writes (by their first byte) and skips (in microseconds).
+    struct RecordingSink {
+        calls: Arc<std::sync::Mutex<Vec<Call>>>,
+        refuse_skip: bool,
+    }
+
+    impl Sink for RecordingSink {
+        fn open(&mut self, _format: AudioFormat) -> Result<()> {
+            Ok(())
+        }
+
+        fn write(&mut self, frame: AudioFrame<'_>, _due: Instant) -> Result<()> {
+            let AudioFrame::Pcm(data) = frame else {
+                bail!("the tests queue PCM only");
+            };
+            self.calls.lock().unwrap().push(Call::Write(data[0]));
+            Ok(())
+        }
+
+        fn flush(&mut self) -> Result<()> {
+            Ok(())
+        }
+
+        fn skipped(&mut self, duration: Duration) -> Result<()> {
+            if self.refuse_skip {
+                bail!("no");
+            }
+            let micros = u64::try_from(duration.as_micros()).unwrap();
+            self.calls.lock().unwrap().push(Call::Skipped(micros));
+            Ok(())
+        }
+    }
+
+    /// A pre-port delay far above any test's run time: a frame queued for `now + PRE_PORT` is due
+    /// for writing at once and stays within the lateness tolerance.
+    const PRE_PORT: Duration = Duration::from_secs(10);
+
+    async fn with_skip_session(refuse_skip: bool, run: impl FnOnce(&mut Session<'_>)) -> Vec<Call> {
+        let config = test_config();
+        let (events, _receiver) = mpsc::unbounded_channel();
+        let volume = AtomicU8::new(50);
+        let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut session = test_session(
+            &config,
+            &events,
+            &volume,
+            reset_socket().await,
+            local_noise_transport(),
+            None,
+        );
+        session.pre_port_delay = PRE_PORT;
+        session.sink = Some(Box::new(RecordingSink {
+            calls: Arc::clone(&calls),
+            refuse_skip,
+        }));
+        run(&mut session);
+        drop(session);
+        std::mem::take(&mut *calls.lock().unwrap())
+    }
+
+    /// Queues frame `n` (stamped `n` * 25 ms) on time and writes what is due.
+    fn play(session: &mut Session<'_>, n: u8) {
+        queue_on_time(session, n);
+        session.drain_playout().expect("the sink takes the frame");
+    }
+
+    fn queue_on_time(session: &mut Session<'_>, n: u8) {
+        let due = Instant::now() + PRE_PORT;
+        session.enqueue(i64::from(n) * 25_000, due, OwnedFrame::Pcm(vec![n; 4]));
+    }
+
+    /// Queues frame `n` with its write time long past, so it is dropped.
+    fn lose(session: &mut Session<'_>, n: u8) {
+        session.enqueue(
+            i64::from(n) * 25_000,
+            Instant::now(),
+            OwnedFrame::Pcm(vec![n; 4]),
+        );
+    }
+
+    #[tokio::test]
+    async fn dropped_frames_are_reported_once_before_the_next_write() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            lose(session, 1);
+            lose(session, 2);
+            play(session, 3);
+            play(session, 4);
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [
+                Call::Write(0),
+                Call::Skipped(50_000),
+                Call::Write(3),
+                Call::Write(4)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_frame_that_misses_its_write_time_in_the_queue_is_reported() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            queue_on_time(session, 1);
+            std::thread::sleep(LATE_TOLERANCE * 2);
+            session.drain_playout().unwrap();
+            play(session, 2);
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [Call::Write(0), Call::Skipped(25_000), Call::Write(2)]
+        );
+    }
+
+    #[tokio::test]
+    async fn frames_evicted_from_a_full_queue_are_reported() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            // Room for two frames of 13 header and 4 payload bytes.
+            session.queue = PlayoutQueue::new(34, LATE_TOLERANCE);
+            queue_on_time(session, 1);
+            queue_on_time(session, 2);
+            queue_on_time(session, 3);
+            session.drain_playout().unwrap();
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [
+                Call::Write(0),
+                Call::Skipped(25_000),
+                Call::Write(2),
+                Call::Write(3)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_older_queued_frame_is_written_before_the_gap_is_reported() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            queue_on_time(session, 1);
+            lose(session, 2);
+            session.drain_playout().unwrap();
+            play(session, 3);
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [
+                Call::Write(0),
+                Call::Write(1),
+                Call::Skipped(25_000),
+                Call::Write(3)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_is_reported_before_the_first_write_or_across_a_flush() {
+        let calls = with_skip_session(false, |session| {
+            lose(session, 0);
+            play(session, 1);
+            lose(session, 2);
+            session.flush_sink().unwrap();
+            lose(session, 3);
+            play(session, 4);
+        })
+        .await;
+        assert_eq!(calls, [Call::Write(1), Call::Write(4)]);
+    }
+
+    #[tokio::test]
+    async fn a_discard_forgets_only_the_drops_it_covers() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            lose(session, 1);
+            session.discard_sink(2 * 25_000).unwrap();
+            play(session, 2);
+            lose(session, 3);
+            session.discard_sink(3 * 25_000).unwrap();
+            play(session, 4);
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [
+                Call::Write(0),
+                Call::Skipped(25_000),
+                Call::Write(2),
+                Call::Write(4)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_sink_that_refuses_a_skip_fails_the_session() {
+        let calls = with_skip_session(true, |session| {
+            play(session, 0);
+            lose(session, 1);
+            queue_on_time(session, 2);
+            assert!(session.drain_playout().is_err());
+            assert!(session.sink_failed);
+        })
+        .await;
+        assert_eq!(calls, [Call::Write(0)]);
     }
 
     #[test]

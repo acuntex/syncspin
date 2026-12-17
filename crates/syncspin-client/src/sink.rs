@@ -174,6 +174,23 @@ pub trait Sink: Send + 'static {
     /// client does not retry a sink that failed.
     fn write(&mut self, frame: AudioFrame<'_>, due: std::time::Instant) -> anyhow::Result<()>;
 
+    /// Reports audio that will never be written: frames of the running stream were dropped as
+    /// late, or evicted from a full queue, between two writes.
+    ///
+    /// The client calls this right before the [`Sink::write`] that follows the gap, with the server
+    /// time from the first dropped frame to that frame. A sink whose output buffers audio loses
+    /// that much fill and would play everything after the gap early; it can keep its timeline by
+    /// playing as much silence. The duration is the time skipped: a sink that holds less audio than
+    /// that (it ran dry, or discarded everything) corrects only for what it holds.
+    ///
+    /// Nothing is reported before the first write since the stream started or since the last
+    /// [`Sink::flush`], and drops a [`Sink::discard_from`] covers are forgotten. An error ends the
+    /// connection, as one from [`Sink::write`] does. The default does nothing.
+    fn skipped(&mut self, duration: Duration) -> anyhow::Result<()> {
+        let _ = duration;
+        Ok(())
+    }
+
     /// Drops audio that is buffered but not audible yet.
     ///
     /// Called:

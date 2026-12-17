@@ -82,6 +82,8 @@ pub(crate) struct Dropped {
     pub(crate) late_by: Duration,
     /// Number of frames this entry accounts for.
     pub(crate) count: u64,
+    /// Server timestamp of the earliest of them.
+    pub(crate) server_us: i64,
 }
 
 /// Frames ordered by playout deadline, bounded in bytes.
@@ -141,6 +143,7 @@ impl PlayoutQueue {
             dropped.push(Dropped {
                 late_by: lateness,
                 count: 1,
+                server_us,
             });
             return dropped;
         }
@@ -151,11 +154,17 @@ impl PlayoutQueue {
             dropped.push(Dropped {
                 late_by: Duration::ZERO,
                 count: 1,
+                server_us,
             });
             return dropped;
         }
 
         let mut evicted = 0u64;
+        // The queue is ordered by deadline, so the first one out is the earliest.
+        let first_us = self
+            .frames
+            .front()
+            .map_or(server_us, |front| front.server_us);
         while self.len_bytes > self.capacity_bytes - bytes {
             let Some(front) = self.frames.pop_front() else {
                 break;
@@ -167,6 +176,7 @@ impl PlayoutQueue {
             dropped.push(Dropped {
                 late_by: Duration::ZERO,
                 count: evicted,
+                server_us: first_us,
             });
         }
 
@@ -359,7 +369,8 @@ mod tests {
                 dropped,
                 [Dropped {
                     late_by: Duration::from_millis(millis),
-                    count: 1
+                    count: 1,
+                    server_us: 1,
                 }],
                 "{millis} ms past the deadline is at or beyond the tolerance"
             );
@@ -393,7 +404,8 @@ mod tests {
             dropped,
             [Dropped {
                 late_by: Duration::ZERO,
-                count: 1
+                count: 1,
+                server_us: 2,
             }],
             "a chunk larger than the whole bound is dropped on its own"
         );
@@ -429,7 +441,8 @@ mod tests {
             dropped,
             [Dropped {
                 late_by: Duration::ZERO,
-                count: 1
+                count: 1,
+                server_us: 1,
             }]
         );
         assert_eq!(queue.len_bytes(), capacity);
@@ -445,7 +458,8 @@ mod tests {
             dropped,
             [Dropped {
                 late_by: Duration::ZERO,
-                count: 2
+                count: 2,
+                server_us: 2,
             }]
         );
         assert_eq!(
@@ -610,7 +624,8 @@ mod tests {
             dropped,
             [Dropped {
                 late_by: Duration::ZERO,
-                count: 1
+                count: 1,
+                server_us: 1,
             }],
             "not even an empty payload fits a zero-byte bound"
         );
