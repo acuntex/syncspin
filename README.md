@@ -290,7 +290,8 @@ and the work that closes them in [docs/spec-deviations.md](docs/spec-deviations.
 
 A host supplies a [`Sink`](crates/syncspin-client/src/sink.rs): `open` for a new format, `write` when
 the client calls it one `pre_port_delay` before the frame's port deadline - the sink writes now and
-does not schedule again - `discard_from` for a seek with a timestamp, `flush` at each boundary the
+does not schedule again - `skipped` when audio was dropped before the next write, so that a
+buffering sink can fill the gap, `discard_from` for a seek with a timestamp, `flush` at each boundary the
 crate announces, `pre_port_delay` for the buffers between `write` and the audio port, which the
 client compensates, and optionally `output_delay` for the delay the output adds beyond the audio
 port, which the client reports to the server, and `underruns` for diagnostics. A host that can
