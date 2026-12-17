@@ -7,16 +7,17 @@
 //! A sink is moved into [`connect`](crate::connect) once and reused for every connection attempt
 //! the client makes, so a reconnect does not need the host to build another one. Calls are strictly
 //! ordered and come from the client's task: a flush and then [`Sink::open`] when a stream starts,
-//! [`Sink::write`] when a frame is due, and a discard or a flush at each boundary listed on
+//! [`Sink::write`] when a frame is due (preceded by [`Sink::skipped`] when audio before it was
+//! dropped), and a discard or a flush at each boundary listed on
 //! [`Sink::discard_from`] and [`Sink::flush`]. The client owns the playout clock: it schedules each
 //! frame from its server timestamp and calls [`Sink::write`] when the frame's pre-port write time
 //! has arrived, so a sink writes on call instead of scheduling again. A sink may block only as long
 //! as it takes to enqueue the frame: a write that never returns stalls the connection, because the
 //! trait is synchronous and the client has no second thread to read the socket.
 //!
-//! An error from [`Sink::open`], [`Sink::write`], [`Sink::discard_from`] or [`Sink::flush`] is
-//! fatal for the connection: the client reports it and stops instead of retrying a broken output,
-//! so the host has to build a new sink and call [`connect`](crate::connect) again.
+//! An error from [`Sink::open`], [`Sink::write`], [`Sink::skipped`], [`Sink::discard_from`] or
+//! [`Sink::flush`] is fatal for the connection: the client reports it and stops instead of retrying
+//! a broken output, so the host has to build a new sink and call [`connect`](crate::connect) again.
 
 use std::fmt;
 use std::time::Duration;
@@ -173,6 +174,23 @@ pub trait Sink: Send + 'static {
     /// An error ends the connection: the host cannot recover a broken output from here, and the
     /// client does not retry a sink that failed.
     fn write(&mut self, frame: AudioFrame<'_>, due: std::time::Instant) -> anyhow::Result<()>;
+
+    /// Reports audio that will never be written: frames of the running stream were dropped as
+    /// late, or evicted from a full queue, between two writes.
+    ///
+    /// The client calls this right before the [`Sink::write`] that follows the gap, with the server
+    /// time from the first dropped frame to that frame. A sink whose output buffers audio loses
+    /// that much fill and would play everything after the gap early; it can keep its timeline by
+    /// playing as much silence. The duration is the time skipped: a sink that holds less audio than
+    /// that (it ran dry, or discarded everything) corrects only for what it holds.
+    ///
+    /// Nothing is reported before the first write since the stream started or since the last
+    /// [`Sink::flush`], and drops a [`Sink::discard_from`] covers are forgotten. An error ends the
+    /// connection, as one from [`Sink::write`] does. The default does nothing.
+    fn skipped(&mut self, duration: Duration) -> anyhow::Result<()> {
+        let _ = duration;
+        Ok(())
+    }
 
     /// Drops audio that is buffered but not audible yet.
     ///

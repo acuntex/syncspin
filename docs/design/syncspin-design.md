@@ -136,6 +136,9 @@ pub trait Sink: Send + 'static {
     /// this at the frame's pre-port write time; the sink writes now and does not schedule again.
     fn write(&mut self, frame: AudioFrame<'_>, due: Instant) -> Result<()>;
     fn flush(&mut self) -> Result<()>;
+    /// Audio dropped before the next `write`, as a server-time span; a buffering sink plays as
+    /// much silence. The default does nothing.
+    fn skipped(&mut self, duration: Duration) -> Result<()> { Ok(()) }
     /// Drops the audio due at or after `due`; the default flushes everything. The client has
     /// already cut its own queued frames at the server timestamp.
     fn discard_from(&mut self, due: Instant) -> Result<()> { self.flush() }
