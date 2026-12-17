@@ -2709,9 +2709,13 @@ impl Session<'_> {
                 count: 1,
                 server_us,
             }]);
+            self.skip.dropped(server_us);
             return;
         }
         let dropped = self.queue.push(server_us, due, frame);
+        for drop in &dropped {
+            self.skip.dropped(drop.server_us);
+        }
         self.record_drops(&dropped);
         self.arm_playout();
     }
@@ -2786,7 +2790,6 @@ impl Session<'_> {
             return;
         }
         for drop in dropped {
-            self.skip.dropped(drop.server_us);
             self.late_audio.worst = self.late_audio.worst.max(drop.late_by);
             self.late_audio.dropped = self.late_audio.dropped.saturating_add(drop.count);
         }
@@ -5553,6 +5556,28 @@ mod tests {
         assert_eq!(
             calls,
             [Call::Write(0), Call::Skipped(25_000), Call::Write(2)]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_gap_inside_one_batch_is_reported_only_once() {
+        let calls = with_skip_session(false, |session| {
+            play(session, 0);
+            queue_on_time(session, 1);
+            std::thread::sleep(LATE_TOLERANCE * 2);
+            queue_on_time(session, 2);
+            session.drain_playout().unwrap();
+            play(session, 3);
+        })
+        .await;
+        assert_eq!(
+            calls,
+            [
+                Call::Write(0),
+                Call::Skipped(25_000),
+                Call::Write(2),
+                Call::Write(3)
+            ]
         );
     }
 
