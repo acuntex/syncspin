@@ -7,16 +7,17 @@
 //! A sink is moved into [`connect`](crate::connect) once and reused for every connection attempt
 //! the client makes, so a reconnect does not need the host to build another one. Calls are strictly
 //! ordered and come from the client's task: a flush and then [`Sink::open`] when a stream starts,
-//! [`Sink::write`] when a frame is due, and a discard or a flush at each boundary listed on
+//! [`Sink::write`] when a frame is due (preceded by [`Sink::skipped`] when audio before it was
+//! dropped), and a discard or a flush at each boundary listed on
 //! [`Sink::discard_from`] and [`Sink::flush`]. The client owns the playout clock: it schedules each
 //! frame from its server timestamp and calls [`Sink::write`] when the frame's pre-port write time
 //! has arrived, so a sink writes on call instead of scheduling again. A sink may block only as long
 //! as it takes to enqueue the frame: a write that never returns stalls the connection, because the
 //! trait is synchronous and the client has no second thread to read the socket.
 //!
-//! An error from [`Sink::open`], [`Sink::write`], [`Sink::discard_from`] or [`Sink::flush`] is
-//! fatal for the connection: the client reports it and stops instead of retrying a broken output,
-//! so the host has to build a new sink and call [`connect`](crate::connect) again.
+//! An error from [`Sink::open`], [`Sink::write`], [`Sink::skipped`], [`Sink::discard_from`] or
+//! [`Sink::flush`] is fatal for the connection: the client reports it and stops instead of retrying
+//! a broken output, so the host has to build a new sink and call [`connect`](crate::connect) again.
 
 use std::fmt;
 use std::time::Duration;
