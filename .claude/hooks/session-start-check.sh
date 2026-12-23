@@ -5,7 +5,7 @@
 root=${CLAUDE_PROJECT_DIR:-$PWD}
 
 missing=""
-for tool in git node npm pnpm cargo gh shellcheck gitleaks; do
+for tool in git node npm pnpm cargo gh mise; do
   command -v "$tool" >/dev/null 2>&1 || { missing="$missing $tool"; continue; }
   # A leftover corepack shim is on the PATH but does not run.
   [ "$tool" = pnpm ] && ! pnpm --version >/dev/null 2>&1 && missing="$missing $tool"
@@ -45,6 +45,9 @@ if [ -n "$missing" ]; then
   fi
   case "$missing" in
     *" pnpm"*) hint="$hint Install pnpm with npm install -g --allow-scripts=pnpm pnpm (no pipe-to-shell installer); remove an old corepack shim (pnpm, pnpm.CMD) in the Node folder if pnpm still does not run." ;;
+  esac
+  case "$missing" in
+    *" mise"*) hint="$hint Install mise as https://mise.jdx.dev/installing-mise.html describes (no pipe-to-shell installer), then run mise install --locked for gitleaks and shellcheck." ;;
   esac
   context="Missing tools:$missing. $hint Tell the user and offer the installation in the question dialog; install only after the user agrees."
   summary="syncspin: missing tools:$missing"

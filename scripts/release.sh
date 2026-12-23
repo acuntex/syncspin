@@ -68,7 +68,7 @@ if [ -z "$version" ]; then
   usage
 fi
 
-if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$version"; then
   printf 'not a version: %s\n' "$version" >&2
   exit 2
 fi
@@ -97,7 +97,7 @@ if [ -n "$section_file" ]; then
   # any character; `[` and `]` are literals. `.+` keeps the date non-empty, so a
   # heading that stops at ` - ` is refused.
   version_re=$(printf '%s' "$version" | sed 's/\./\\./g')
-  if ! printf '%s\n' "$heading" | grep -Eq "^## \\[${version_re}\\]( - .+)?$"; then
+  if ! grep -Eq "^## \\[${version_re}\\]( - .+)?$" <<<"$heading"; then
     printf 'section must start with "## [%s]" or "## [%s] - <date>"; first non-blank line is: %s\n' \
       "$version" "$version" "$heading" >&2
     exit 1
@@ -115,7 +115,7 @@ else
     exit 2
   fi
   section=$(git cliff --unreleased --tag "v${version}" | sed -n '/^## \[/,$p')
-  if [ -z "$section" ] || ! printf '%s' "$section" | grep -q '^- '; then
+  if [ -z "$section" ] || ! grep -q '^- ' <<<"$section"; then
     printf 'git-cliff produced an empty section; is HEAD already tagged?\n' >&2
     printf 'if this release is documentation only, pass --section <file> with a hand-written section\n' >&2
     exit 1

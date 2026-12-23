@@ -19,9 +19,9 @@
 
   packageRules: [
     {
-      // The local dev tools. CI does not run prettier, so run `pnpm exec prettier --check .` on this
-      // pull request before merging it.
-      matchManagers: ["npm"],
+      // The local dev tools; `mise.toml` also pins the gitleaks and shellcheck of CI. CI does not run
+      // prettier, so run `pnpm exec prettier --check .` on this pull request before merging it.
+      matchManagers: ["npm", "mise"],
       groupName: "dev tools",
       schedule: ["before 06:00 on monday"],
     },
