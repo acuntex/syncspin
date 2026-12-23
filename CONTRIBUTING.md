@@ -59,13 +59,22 @@ RUSTUP_TOOLCHAIN=1.89.0 cargo test --workspace --locked
 The ARMv7 compile guard and the manual run against a real server are described in
 [`docs/testing.md`](docs/testing.md). The local Git hooks — gitleaks, `cargo fmt`, clippy,
 shellcheck, prettier, editorconfig and the commit message check — are configured in
-[`lefthook.yml`](lefthook.yml). They need Node 24, `pnpm`, `gitleaks` and `shellcheck`; set them up
-once per clone:
+[`lefthook.yml`](lefthook.yml). They need Node 24, `pnpm` and [mise](https://mise.jdx.dev/installing-mise.html); set
+them up once per clone:
 
 ```sh
+mise install --locked           # gitleaks and shellcheck
 pnpm install --frozen-lockfile
 pnpm exec lefthook install
 ```
+
+[`mise.toml`](mise.toml) pins the versions of gitleaks and shellcheck, and `mise.lock` their
+checksums. The hooks and CI both read these files, so they always run the same versions. To change a
+version by hand, edit `mise.toml`, run `mise lock` and commit both files; Renovate does the same.
+
+The hooks are optional. Without mise, do not install them: with them installed, every commit is
+refused because gitleaks cannot run. Run the checks you need by hand, with your own `shellcheck` in
+the pinned version if you change a shell script; CI runs both tools on every pull request.
 
 ## The gates
 

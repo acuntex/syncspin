@@ -57,12 +57,15 @@ jobs:
       # set (see the script). The `test` job runs the matching tests and docs.
       - name: cargo clippy (role feature sets)
         run: scripts/check-roles.sh lint
-      # Every tracked shell script. The runner image may not ship shellcheck, so it is installed on
-      # demand; `-r` keeps the step green while no file matches.
+      # shellcheck in the version `mise.toml` pins, the same one the Git hooks run. Without the cache
+      # every run downloads the tools and checks them against `mise.lock`.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+        with:
+          version: 2026.12.15
+          cache: false
+      # Every tracked shell script; `-r` keeps the step green while no file matches.
       - name: shellcheck
-        run: |
-          command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
-          git ls-files -z '*.sh' | xargs -0 -r shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 -r mise exec -- shellcheck
       # The agent hooks and the commit message check. Their tests use stubs, so they need only Bash
       # and the runner's Node.
       - name: hook tests
@@ -346,22 +349,16 @@ jobs:
         with:
           # Full history: `gitleaks git` scans every commit, not just the tip.
           fetch-depth: 0
-      # gitleaks is not on crates.io and `taiki-e/install-action` has no manifest
-      # for it, so the release tarball is the install path. Pinned here; Renovate
-      # does not follow release URLs, so bump GITLEAKS_VERSION by hand.
-      - name: Install gitleaks
-        env:
-          GITLEAKS_VERSION: 8.30.1
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # gitleaks in the version `mise.toml` pins; see the `lint` job.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+        with:
+          version: 2026.12.15
+          cache: false
       # No token and no `pull_request_target`: the scan reads only the local
       # clone, so it also works on fork pull requests. `--redact` keeps a finding
       # out of the public build log; the exit code still fails the job.
       - name: Scan the full history
-        run: gitleaks git --redact --verbose --no-banner
+        run: mise exec -- gitleaks git --redact --verbose --no-banner
 
   # `semver` is deliberately absent. `cargo-semver-checks`
   # (`taiki-e/install-action@v2` with `tool: cargo-semver-checks`) needs a

@@ -22,7 +22,7 @@ valid_json() {
   fi
 }
 
-tools="git node npm pnpm cargo gh shellcheck gitleaks"
+tools="git node npm pnpm cargo gh mise"
 
 # stub_dir <dir> <tool>...: a directory with one executable stub per tool.
 # The git stub answers "git -C <dir> rev-parse --git-path ..." with $STUB_HOOK.
@@ -85,7 +85,7 @@ case "$out" in *"winget"*) r=0 ;; *) r=1 ;; esac
 check "Windows hint names winget" "$r"
 
 # 5. pnpm that is on the PATH but does not run (for example a leftover corepack shim) counts as missing.
-stub_dir "$tmp/broken-pnpm" git node npm cargo gh shellcheck gitleaks
+stub_dir "$tmp/broken-pnpm" git node npm cargo gh mise
 printf '#!/bin/sh\nexit 1\n' > "$tmp/broken-pnpm/pnpm"; chmod +x "$tmp/broken-pnpm/pnpm"
 out=$(PATH="$tmp/broken-pnpm" "$bash_bin" "$hook"); code=$?
 check "exit 0 when pnpm does not run" "$code"
@@ -95,6 +95,12 @@ case "$out" in *"npm install -g --allow-scripts=pnpm pnpm"*"corepack"*) r=0 ;; *
 check "pnpm hint names the npm install and the old corepack shim" "$r"
 case "$out" in *"| sh"*|*"Invoke-Expression"*|*"curl"*) r=1 ;; *) r=0 ;; esac
 check "pnpm hint suggests no pipe-to-shell installer" "$r"
+
+# 5b. The mise hint names the official install page and the command that installs the pinned tools.
+out=$(PATH="$tmp/no-mise" "$bash_bin" "$hook")
+case "$out" in *"mise.jdx.dev/installing-mise.html"*"mise install --locked"*) r=0 ;; *) r=1 ;; esac
+check "mise hint names the install page and mise install --locked" "$r"
+valid_json "$out"; check "mise hint is valid JSON" "$?"
 
 # 6. Dependencies not installed: notice to run pnpm install, exit 0, valid JSON, no lefthook notice.
 out=$(PATH="$tmp/all" CLAUDE_PROJECT_DIR="$tmp/proj-none" "$bash_bin" "$hook"); code=$?

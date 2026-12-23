@@ -1,0 +1,8 @@
+# Command line tools of the Git hooks and CI; install them with `mise install --locked`. Keep this file plain (no [env],
+# [settings] or tool options): anything more needs `mise trust` and stops the hooks. After a change by hand run
+# `mise lock`.
+min_version = { soft = "2026.12.0" }
+
+[tools]
+gitleaks = "8.30.1"
+shellcheck = "0.12.0"

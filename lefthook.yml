@@ -13,10 +13,12 @@ pre-commit:
       run: pnpm exec editorconfig-checker {staged_files}
       fail_text: "A file violates .editorconfig (see above)."
     gitleaks:
-      run: gitleaks git --staged --redact --no-banner
+      run: mise exec -- gitleaks git --staged --redact --no-banner
+      fail_text: "A secret was found (see above), or mise is missing (see CONTRIBUTING.md)."
     shellcheck:
       glob: "*.sh"
-      run: shellcheck {staged_files}
+      run: mise exec -- shellcheck {staged_files}
+      fail_text: "shellcheck reports a problem (see above), or mise is missing (see CONTRIBUTING.md)."
     cargo-fmt:
       glob: "*.{rs,toml}"
       run: cargo fmt --all -- --check
