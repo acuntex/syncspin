@@ -59,9 +59,9 @@ jobs:
         run: scripts/check-roles.sh lint
       # shellcheck in the version `mise.toml` pins, the same one the Git hooks run. Without the cache
       # every run downloads the tools and checks them against `mise.lock`.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5
         with:
-          version: 2026.12.15
+          version: 2026.12.19
           cache: false
       # Every tracked shell script; `-r` keeps the step green while no file matches.
       - name: shellcheck
@@ -168,7 +168,7 @@ jobs:
       # about a second either way, because the cache carries `~/.cargo/bin`; the
       # difference is a cache miss, where `cargo install --locked` compiles the tool
       # and this downloads it.
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-llvm-cov
       - name: Coverage floor
@@ -253,7 +253,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       # Prebuilt binary instead of `cargo install --locked`: the build cost about a minute per
       # shard and buys nothing, since every shard runs the same published tool.
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-mutants
       - name: Mutation testing (core, shard ${{ matrix.shard }}/4)
@@ -293,7 +293,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-deny
       # No `-D warnings`: `license-not-encountered` (formerly
@@ -350,9 +350,9 @@ jobs:
           # Full history: `gitleaks git` scans every commit, not just the tip.
           fetch-depth: 0
       # gitleaks in the version `mise.toml` pins; see the `lint` job.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5
         with:
-          version: 2026.12.15
+          version: 2026.12.19
           cache: false
       # No token and no `pull_request_target`: the scan reads only the local
       # clone, so it also works on fork pull requests. `--redact` keeps a finding
