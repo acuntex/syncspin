@@ -15,7 +15,7 @@ categories = ["multimedia::audio", "network-programming"]
 
 # Pinned versions are shared by every crate; a crate opts in with `dep.workspace = true`.
 [workspace.dependencies]
-anyhow = "1.0.105"
+anyhow = "1.0.107"
 base64 = "0.23.1"
 # Only the Elligator 2 map is needed for CPace; the default `keygen` feature would add
 # curve25519-dalek, rand_core and zeroize for a key generator this workspace does not use.
@@ -29,7 +29,7 @@ elligator2 = { version = "=0.1.0", default-features = false }
 # migration. Snow 0.10.3's transitive sha2 0.11.3 is allowed by MSRV 1.89.
 hmac = { version = "0.12.1", default-features = false }
 serde = "1.0.230"
-serde_json = "1.0.157"
+serde_json = "1.0.158"
 # The direct CPace use stays on 0.10; snow 0.10.3 brings sha2 0.11.3
 # transitively. See `renovate.json5`.
 sha2 = "0.10.9"
